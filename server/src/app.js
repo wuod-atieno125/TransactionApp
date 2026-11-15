@@ -5,6 +5,7 @@ const session = require("express-session");
 const pgSession = require("connect-pg-simple")(session);
 const errorHandler = require("./shared/middleware/errorHandler");
 const { createActivityTracker } = require("./shared/middleware/activityTracker");
+const { SESSION_DURATION_MS } = require("./shared/sessionConfig");
 
 const { pool } = require("./config/database");
 const {
@@ -15,8 +16,6 @@ const { createCorsOptions } = require("./config/cors");
 const apiRoutes = require("./modules");
 
 const app = express();
-const SESSION_IDLE_TIMEOUT_MS = 10 * 60 * 1000;
-
 if (!process.env.SESSION_SECRET) {
   throw new Error("SESSION_SECRET must be configured");
 }
@@ -46,12 +45,12 @@ app.use(
     secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
-    rolling: true,
+    rolling: false,
     cookie: {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      maxAge: SESSION_IDLE_TIMEOUT_MS,
+      maxAge: SESSION_DURATION_MS,
     },
   })
 );

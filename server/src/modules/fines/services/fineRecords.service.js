@@ -84,15 +84,58 @@ async function getFine(fineId, actor) {
       (total, payment) => total + Number(payment.amount),
       0
     );
+    const effectiveAssessedAmount = Number(fine.effective_assessed_amount);
 
     return {
       ...fine,
       amount_paid: totalPaid.toFixed(2),
+      assessed_amount: effectiveAssessedAmount.toFixed(2),
+      late_penalty_amount: Math.max(
+        0,
+        effectiveAssessedAmount - Number(fine.assessed_amount)
+      ).toFixed(2),
       outstanding_amount: (
-        Number(fine.assessed_amount) - totalPaid
+        effectiveAssessedAmount - totalPaid
       ).toFixed(2),
       payments: payments.rows,
     };
+  } finally {
+    client.release();
+  }
+}
+
+async function setFineDueDate(fineId, dueDate, actorId) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(fineId || "")) {
+    throw createError("Fine record ID is invalid.");
+  }
+  if (typeof dueDate !== "string") {
+    throw createError("A payment due date is required.");
+  }
+  const parsedDate = new Date(`${dueDate}T00:00:00.000Z`);
+  if (
+    Number.isNaN(parsedDate.getTime()) ||
+    parsedDate.toISOString().slice(0, 10) !== dueDate
+  ) {
+    throw createError("The due date is invalid.");
+  }
+
+  const client = await getClient();
+  try {
+    await client.query("BEGIN");
+    const updatedFine = await repository.setFineDueDate(client, fineId, dueDate);
+    if (!updatedFine) {
+      throw createError("Only unpaid fine records can have their due date changed.", 404);
+    }
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, new_values)
+       VALUES ($1, 'fine_due_date_set', 'fine', $2, $3::jsonb)`,
+      [actorId, fineId, JSON.stringify({ due_date: dueDate })]
+    );
+    await client.query("COMMIT");
+    return updatedFine;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
   } finally {
     client.release();
   }
@@ -115,21 +158,6 @@ async function issueFine(data, actorId) {
 
   if (!fineRuleId || !memberId) {
     throw createError("An active fine rule and member are required.");
-  }
-
-  let dueDate = null;
-
-  if (data.dueDate) {
-    const parsedDate = new Date(`${data.dueDate}T00:00:00.000Z`);
-
-    if (
-      Number.isNaN(parsedDate.getTime()) ||
-      parsedDate.toISOString().slice(0, 10) !== data.dueDate
-    ) {
-      throw createError("The due date is invalid.");
-    }
-
-    dueDate = data.dueDate;
   }
 
   const client = await getClient();
@@ -189,7 +217,7 @@ async function issueFine(data, actorId) {
       fineNumber,
       rule,
       member,
-      dueDate,
+      dueDate: null,
       actorId,
     });
 
@@ -268,4 +296,5 @@ module.exports = {
   listActiveMembers,
   getFine,
   issueFine,
+  setFineDueDate,
 };

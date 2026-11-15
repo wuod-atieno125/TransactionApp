@@ -1,16 +1,34 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Receipt } from "lucide-react";
 import FineRulesPage from "./FineRulesPage";
 import FineRecordsPage from "./FineRecordsPage";
 import FinePaymentsPage from "./FinePaymentsPage";
 import FineWithdrawalsPage from "./FineWithdrawalsPage";
+import { getFineFundSummary } from "../services/fineApi";
+import { formatCurrency } from "../../../shared/utils/formatCurrency.js";
 import "../fines.css";
 
 function FinesPage({ user }) {
   const role = (user?.role || "").toLowerCase();
 
   const [activeTab, setActiveTab] = useState("records");
+  const [fundSummary, setFundSummary] = useState(null);
+  const [fundSummaryError, setFundSummaryError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getFineFundSummary()
+      .then(result => {
+        if (active) setFundSummary(result.data);
+      })
+      .catch(error => {
+        if (active) setFundSummaryError(error.message || "Unable to load fine fund totals.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const tabs = [
     {
@@ -63,7 +81,7 @@ function FinesPage({ user }) {
       <header className="fines-module-header">
         <div>
           <span className="fines-module-eyebrow">FINANCIAL OVERSIGHT</span>
-          <h1>Fine Management</h1>
+          <h1>Fines and penalties</h1>
           <p>
             Manage fine rules, issued fines, payments and withdrawals.
           </p>
@@ -73,7 +91,16 @@ function FinesPage({ user }) {
         </span>
       </header>
 
-      <nav className="fine-tabs" aria-label="Fine management sections">
+      {fundSummaryError && <p className="fine-alert fine-alert-error" role="alert">{fundSummaryError}</p>}
+      {fundSummary && (
+        <section className="fine-fund-summary" aria-label="Fine fund totals">
+          <article><span>Total fines paid</span><strong>{formatCurrency(fundSummary.total_fines_paid)}</strong></article>
+          <article><span>Total fines withdrawn</span><strong>{formatCurrency(fundSummary.total_fines_withdrawn)}</strong></article>
+          <article><span>Fine fund available</span><strong>{formatCurrency(fundSummary.available_balance)}</strong></article>
+        </section>
+      )}
+
+      <nav className="fine-tabs" aria-label="Fines and penalties sections">
         {visibleTabs.map((tab) => (
           <button
             key={tab.key}

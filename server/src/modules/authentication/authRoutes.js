@@ -149,6 +149,8 @@ router.post(
   authController.login
 );
 
+router.post("/session/extend", requireAuth, authController.extendSession);
+
 router.patch(
   "/password",
   requireAuth,
@@ -169,6 +171,7 @@ router.get("/me",requireAuth, (req, res) => {
   return res.status(200).json({
     success: true,
     user: req.session.user,
+    sessionExpiresAt: req.session.authExpiresAt,
   });
 });
 
@@ -215,7 +218,7 @@ router.post("/logout", (req, res, next) => {
     res.clearCookie(SESSION_COOKIE, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
       path: "/",
     });
 
@@ -229,7 +232,7 @@ router.post("/logout", (req, res, next) => {
     res.clearCookie(SESSION_COOKIE, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
       path: "/",
     });
 

@@ -1,58 +1,213 @@
-import { ArrowRight, CalendarDays, Check, CircleDollarSign, ShieldCheck, UsersRound } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowRight,
+  BadgeCheck,
+  CalendarDays,
+  ChartNoAxesCombined,
+  Check,
+  HandCoins,
+  HeartHandshake,
+  Landmark,
+  UsersRound,
+} from 'lucide-react'
 import '../styles/landing.css'
 
-const highlights = [
-  { icon: CircleDollarSign, title: 'Track every contribution', text: 'Keep group income, expenses, and balances clear and easy to follow.' },
-  { icon: UsersRound, title: 'Bring members together', text: 'Manage member records and access in one organized place.' },
-  { icon: CalendarDays, title: 'Keep plans on track', text: 'Share meeting dates, minutes, and decisions with your group.' },
+const features = [
+  {
+    icon: HandCoins,
+    category: 'CONTRIBUTIONS',
+    title: 'Know where the money goes.',
+    text: 'Record welfare contributions, keep payment details together, and follow the group fund.',
+    tone: 'lime',
+  },
+  {
+    icon: HeartHandshake,
+    category: 'WELFARE SUPPORT',
+    title: 'Support members with care.',
+    text: 'Review welfare requests with a clear member, amount, purpose, and decision trail.',
+    tone: 'coral',
+  },
+  {
+    icon: UsersRound,
+    category: 'MEMBERSHIP',
+    title: 'Keep everyone connected.',
+    text: 'Manage member access and make group information easy for members to find.',
+    tone: 'blue',
+  },
+  {
+    icon: CalendarDays,
+    category: 'MEETINGS',
+    title: 'Bring plans to life.',
+    text: 'Keep meeting details, shared minutes, and group decisions in one place.',
+    tone: 'violet',
+  },
 ]
 
 function Brand() {
-  return <a className="landing-brand" href="#top" aria-label="pamoja home"><span className="landing-brand-icon"><UsersRound size={20} /></span><span>Pamoja<span>.</span></span></a>
-}
-
-function DashboardPreview() {
   return (
-    <div className="landing-preview-wrap" aria-label="pamoja dashboard preview">
-      <div className="landing-preview-glow" />
-      <section className="landing-preview">
-        <div className="preview-heading"><div><span className="preview-label">YOUR GROUP</span><h2>Good morning, Alex</h2></div><span className="preview-avatar">A</span></div>
-        <div className="preview-balance"><span>Available balance</span><strong>KES 248,500</strong><small><span>↗</span> 12.8% <i>this month</i></small></div>
-        <div className="preview-chart" aria-label="Group balance chart">
-          <div className="chart-y-labels"><span>250k</span><span>200k</span><span>150k</span><span>100k</span></div>
-          <svg viewBox="0 0 420 142" preserveAspectRatio="none" role="img" aria-label="Balance trending upward">
-            <defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#2451dc" stopOpacity=".2"/><stop offset="100%" stopColor="#2451dc" stopOpacity="0"/></linearGradient></defs>
-            <path className="preview-chart-fill" d="M0 112 C35 105 45 78 82 87 S132 97 166 68 S220 74 251 55 S302 69 336 38 S385 34 420 12 V142 H0Z" />
-            <path className="preview-chart-line" d="M0 112 C35 105 45 78 82 87 S132 97 166 68 S220 74 251 55 S302 69 336 38 S385 34 420 12" />
-            <circle cx="420" cy="12" r="5" />
-          </svg>
-          <div className="chart-x-labels"><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span></div>
-        </div>
-        <div className="preview-activity"><span className="activity-icon"><Check size={16} /></span><span><b>Monthly contribution received</b><small>Today at 9:42 am</small></span><strong>+ KES 5,000</strong></div>
-      </section>
-      <div className="preview-note"><span><ShieldCheck size={18} /></span><div><b>Your group, in sync</b><small>Updates shared in one place</small></div></div>
+    <div className="landing-brand" aria-label="Pamoja home">
+      <span className="landing-brand-icon"><UsersRound size={20} /></span>
+      <span>Pamoja<span>.</span></span>
     </div>
   )
 }
 
+function WorkspacePreview() {
+  return (
+    <section className="landing-workspace" aria-label="Preview of the Pamoja workspace">
+      <div className="landing-workspace-top">
+        <div className="landing-workspace-brand">
+          <span className="landing-workspace-mark"><UsersRound size={16} /></span>
+          <span><strong>Pamoja</strong><small>GROUP WORKSPACE</small></span>
+        </div>
+        <span className="landing-workspace-status"><i /> Together, at a glance</span>
+      </div>
+
+      <div className="landing-workspace-intro">
+        <span>YOUR GROUP, WELL ORGANISED</span>
+        <h2>Everything important,<br />all in one place.</h2>
+        <p>Less searching. Clearer decisions. A better view for everyone.</p>
+      </div>
+
+      <div className="landing-workspace-grid">
+        <article className="landing-workspace-tile landing-workspace-tile--funds">
+          <span className="landing-workspace-tile-icon"><Landmark size={18} /></span>
+          <span><strong>Group funds</strong><small>Contributions &amp; welfare</small></span>
+          <ArrowRight size={16} aria-hidden="true" />
+        </article>
+        <article className="landing-workspace-tile landing-workspace-tile--people">
+          <span className="landing-workspace-tile-icon"><UsersRound size={18} /></span>
+          <span><strong>People</strong><small>Members &amp; approvals</small></span>
+          <ArrowRight size={16} aria-hidden="true" />
+        </article>
+        <article className="landing-workspace-tile landing-workspace-tile--meetings">
+          <span className="landing-workspace-tile-icon"><CalendarDays size={18} /></span>
+          <span><strong>Meetings</strong><small>Plans &amp; minutes</small></span>
+          <ArrowRight size={16} aria-hidden="true" />
+        </article>
+        <article className="landing-workspace-tile landing-workspace-tile--reports">
+          <span className="landing-workspace-tile-icon"><ChartNoAxesCombined size={18} /></span>
+          <span><strong>Reports</strong><small>Activity &amp; oversight</small></span>
+          <ArrowRight size={16} aria-hidden="true" />
+        </article>
+      </div>
+
+      <div className="landing-workspace-foot">
+        <span className="landing-workspace-check"><Check size={14} /></span>
+        <span><strong>Built for shared responsibility</strong><small>The right details, visible to the right people.</small></span>
+        <BadgeCheck size={20} aria-hidden="true" />
+      </div>
+    </section>
+  )
+}
+
 export default function LandingPage({ onLogin, onRegister }) {
-  const go = (event, action) => { event.preventDefault(); action?.() }
+  const go = (event, action) => {
+    event.preventDefault()
+    action?.()
+  }
 
   return (
     <main className="landing-page" id="top">
-      <header className="landing-header"><Brand /><nav aria-label="Main navigation"><a href="#features">Features</a><a href="#how-it-works">How it works</a></nav><div className="landing-header-actions"><button className="landing-login" onClick={onLogin}>Log in</button><button className="landing-signup" onClick={onRegister}>Get started <ArrowRight size={16} /></button></div></header>
+      <header className="landing-header">
+        <Brand />
+        <div className="landing-header-actions">
+          <button className="landing-login" type="button" onClick={onLogin}>Sign in</button>
+          <button className="landing-signup" type="button" onClick={onRegister}>
+            Join your group <ArrowRight size={16} />
+          </button>
+        </div>
+      </header>
 
       <section className="landing-hero">
-        <div className="landing-hero-copy"><span className="landing-eyebrow"><span /> A clearer way to manage your group</span><h1>Good things happen when everyone’s <em>in sync.</em></h1><p>Bring your group’s money, members, and meetings together. Less time chasing updates. More time moving forward.</p><div className="landing-hero-actions"><a className="landing-primary" href="#create-account" onClick={event => go(event, onRegister)}>Create your account <ArrowRight size={17} /></a><button className="landing-secondary" onClick={onLogin}>Member sign in</button></div><div className="landing-reassurance"><span><Check size={14} /></span>Simple to use <i /> Made for groups <i /> Clear for everyone</div></div>
-        <DashboardPreview />
+        <div className="landing-hero-copy">
+          <span className="landing-eyebrow"><i /> GROUP LIFE, MADE CLEARER</span>
+          <h1>When we move<br />together, we move<br /><em>forward.</em></h1>
+          <p>
+            Pamoja brings your group’s welfare, people, and plans into one
+            welcoming space—so every member can stay informed and every
+            decision has a home.
+          </p>
+          <div className="landing-hero-actions">
+            <a className="landing-primary" href="#join" onClick={event => go(event, onRegister)}>
+              Get started <ArrowRight size={17} />
+            </a>
+            <a className="landing-secondary" href="#features">
+              Explore Pamoja <ArrowDown size={16} />
+            </a>
+          </div>
+          <div className="landing-hero-points">
+            <span><Check size={14} /> Clear group records</span>
+            <span><Check size={14} /> Shared decisions</span>
+          </div>
+        </div>
+        <WorkspacePreview />
+        <div className="landing-hero-orbit landing-hero-orbit--one" aria-hidden="true" />
+        <div className="landing-hero-orbit landing-hero-orbit--two" aria-hidden="true" />
       </section>
 
-      <section className="landing-feature-section" id="features"><div className="landing-section-heading"><span className="landing-eyebrow">EVERYTHING IN ONE PLACE</span><h2>Your group’s work,<br /><em>working together.</em></h2><p>Practical tools that make everyday group life easier to manage.</p></div><div className="landing-feature-grid">{highlights.map(({ icon: Icon, title, text }, index) => <article className="landing-feature" key={title}><span className="landing-feature-number">0{index + 1}</span><span className="landing-feature-icon"><Icon size={21} /></span><h3>{title}</h3><p>{text}</p><div className="landing-feature-decoration" aria-hidden="true"><i /><i /><i /><i /><i /></div></article>)}</div></section>
+      <section className="landing-trust-strip" aria-label="Pamoja highlights">
+        <span>ONE SHARED SPACE</span><i />
+        <span>MONEY WITH A CLEAR STORY</span><i />
+        <span>PEOPLE AT THE CENTRE</span><i />
+        <span>PLANS THAT STAY VISIBLE</span>
+      </section>
 
-      <section className="landing-steps" id="how-it-works"><div><span className="landing-eyebrow">GET STARTED</span><h2>Simple from<br />the <em>first step.</em></h2><p>Everything you need to get your group organized and moving forward.</p><a href="#create-account" onClick={event => go(event, onRegister)}>Join your group <ArrowRight size={16} /></a></div><ol><li><span>01</span><div><h3>Create an account</h3><p>Sign up with your details and request to join your group.</p></div></li><li><span>02</span><div><h3>Get connected</h3><p>Once approved, your group’s tools are ready when you are.</p></div></li><li><span>03</span><div><h3>Stay in the loop</h3><p>Follow contributions, meetings, and important updates together.</p></div></li></ol></section>
+      <section className="landing-feature-section" id="features">
+        <div className="landing-section-heading">
+          <div>
+            <span className="landing-eyebrow">MORE THAN A RECORD BOOK</span>
+            <h2>Make room for the work<br />that <em>brings you together.</em></h2>
+          </div>
+          <p>
+            From routine contributions to important group decisions, give
+            everyday work a clearer rhythm.
+          </p>
+        </div>
+        <div className="landing-feature-grid">
+          {features.map(({ icon: Icon, category, title, text, tone }, index) => (
+            <article className={`landing-feature landing-feature--${tone}`} key={category}>
+              <span className="landing-feature-number">0{index + 1}</span>
+              <span className="landing-feature-icon"><Icon size={22} strokeWidth={1.8} /></span>
+              <span className="landing-feature-category">{category}</span>
+              <h3>{title}</h3>
+              <p>{text}</p>
+              <span className="landing-feature-arrow" aria-hidden="true"><ArrowRight size={17} /></span>
+            </article>
+          ))}
+        </div>
+      </section>
 
-      <section className="landing-cta" id="create-account"><div className="landing-cta-icon"><UsersRound size={24} /></div><div><span>READY WHEN YOU ARE</span><h2>Let’s bring your group together.</h2><p>Create your account and take the first step.</p></div><a href="#create-account" onClick={event => go(event, onRegister)}>Get started <ArrowRight size={17} /></a></section>
-      <footer className="landing-footer"><Brand /><span>Thoughtful tools for groups moving forward.</span><button onClick={onLogin}>Member sign in</button><small>© 2026 Pamoja</small></footer>
+      <section className="landing-steps" id="how-it-works">
+        <div className="landing-steps-intro">
+          <span className="landing-eyebrow">A GOOD PLACE TO BEGIN</span>
+          <h2>Your group.<br />Your pace.<br /><em>One next step.</em></h2>
+          <p>Join your group and get a clear view of the information and tools available to you.</p>
+          <button type="button" onClick={onRegister}>Create an account <ArrowRight size={16} /></button>
+        </div>
+        <ol>
+          <li><span>01</span><div><h3>Request to join</h3><p>Create your account with your details and send a membership request.</p></div><Check size={17} /></li>
+          <li><span>02</span><div><h3>Get approved</h3><p>Your group’s chairperson reviews your request and confirms access.</p></div><Check size={17} /></li>
+          <li><span>03</span><div><h3>Take part</h3><p>Follow group activity, view shared records, and stay up to date.</p></div><Check size={17} /></li>
+        </ol>
+      </section>
+
+      <section className="landing-cta" id="join">
+        <span className="landing-cta-art" aria-hidden="true"><UsersRound size={29} /></span>
+        <div>
+          <span>TOGETHER IS A GOOD PLACE TO START</span>
+          <h2>Bring your group into focus.</h2>
+          <p>Join your community and find your place in the conversation.</p>
+        </div>
+        <button type="button" onClick={onRegister}>Join your group <ArrowRight size={17} /></button>
+      </section>
+
+      <footer className="landing-footer">
+        <Brand />
+        <span>Good things grow when they’re shared.</span>
+        <button type="button" onClick={onLogin}>Member sign in</button>
+        <small>© {new Date().getFullYear()} Pamoja</small>
+      </footer>
     </main>
   )
 }

@@ -1,6 +1,6 @@
 
 const crypto = require("crypto");
-const { getClient } = require("../../../config/database");
+const { getClient, query } = require("../../../config/database");
 const repository = require("../repositories/fineWithdrawals.repository");
 
 function createError(message, statusCode = 400) {
@@ -84,6 +84,17 @@ async function listWithdrawals(filters = {}) {
   });
 }
 
+async function getFundSummary() {
+  const result = await query(
+    `SELECT
+       COALESCE(SUM(amount) FILTER (WHERE movement_type = 'credit'), 0)::NUMERIC(14,2) AS total_fines_paid,
+       COALESCE(SUM(amount) FILTER (WHERE movement_type = 'debit'), 0)::NUMERIC(14,2) AS total_fines_withdrawn,
+       COALESCE(SUM(CASE WHEN movement_type = 'credit' THEN amount ELSE -amount END), 0)::NUMERIC(14,2) AS available_balance
+     FROM fine_fund_movements`
+  );
+  return result.rows[0];
+}
+
 async function getWithdrawal(withdrawalId) {
   const withdrawal = await repository.findWithdrawalById(withdrawalId);
 
@@ -149,6 +160,31 @@ async function initiateWithdrawal(data, actorId) {
 
   try {
     await client.query("BEGIN");
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtext('fine_fund_withdrawal_execution'))"
+    );
+
+    const balanceResult = await client.query(
+      `SELECT
+         COALESCE(SUM(amount) FILTER (WHERE movement_type = 'credit'), 0)::NUMERIC(14,2) AS total_paid,
+         COALESCE(SUM(amount) FILTER (WHERE movement_type = 'debit'), 0)::NUMERIC(14,2) AS total_withdrawn,
+         COALESCE((
+           SELECT SUM(amount)
+           FROM fine_withdrawals
+           WHERE status IN ('pending', 'approved')
+         ), 0)::NUMERIC(14,2) AS committed_amount
+       FROM fine_fund_movements`
+    );
+    const balance = balanceResult.rows[0];
+    const availableCents = toCents(balance.total_paid) -
+      toCents(balance.total_withdrawn) -
+      toCents(balance.committed_amount);
+    const spendableCents = availableCents > 0n ? availableCents : 0n;
+    if (amountCents > spendableCents) {
+      throw createError(
+        `Withdrawal cannot exceed the available accumulated fine fund of KES ${fromCents(spendableCents)}.`
+      );
+    }
 
     const withdrawalNumber = createWithdrawalNumber();
 
@@ -624,6 +660,7 @@ async function executeWithdrawal(withdrawalId, data, actorId) {
 
 module.exports = {
   listWithdrawals,
+  getFundSummary,
   getWithdrawal,
   initiateWithdrawal,
   decideWithdrawal,

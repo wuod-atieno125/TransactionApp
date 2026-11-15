@@ -44,6 +44,7 @@ async function listContributions({ role, userId, limit = 50, offset = 0 }) {
            l.source_payment_reference AS mpesa_reference,
            COALESCE(t.status, 'active') AS status,
            reversal_request.status AS reversal_request_status,
+           reversal_request.requester_role AS reversal_requester_role,
            COALESCE(t.created_at, l.created_at) >= NOW() - INTERVAL '12 hours' AS reversal_allowed,
            l.balance_before,
            l.balance_after,
@@ -65,10 +66,11 @@ async function listContributions({ role, userId, limit = 50, offset = 0 }) {
     LEFT JOIN welfare_transactions t
       ON t.id = COALESCE(l.source_transaction_id, legacy_reversal.source_transaction_id)
     LEFT JOIN LATERAL (
-      SELECT status
-      FROM welfare_reversal_requests
-      WHERE transaction_id = t.id
-      ORDER BY created_at DESC
+      SELECT request.status, requester.role AS requester_role
+      FROM welfare_reversal_requests request
+      JOIN users requester ON requester.id = request.requested_by
+      WHERE request.transaction_id = t.id
+      ORDER BY request.created_at DESC
       LIMIT 1
     ) reversal_request ON TRUE
     WHERE l.entry_type = 'deposit'
@@ -233,6 +235,7 @@ async function getStatement(memberUserId) {
     `SELECT u.id, u.full_name, u.phone,
             COALESCE(SUM(CASE WHEN l.entry_type = 'deposit' THEN l.amount ELSE -l.amount END), 0)::numeric(12,2) AS balance,
             COALESCE(SUM(l.amount) FILTER (WHERE l.entry_type = 'deposit'), 0)::numeric(12,2) AS total_contributions,
+            COALESCE(SUM(l.amount) FILTER (WHERE l.entry_type = 'deduction'), 0)::numeric(12,2) AS total_welfare_withdrawn,
             json_agg(l ORDER BY l.created_at DESC) FILTER (WHERE l.id IS NOT NULL) AS entries
      FROM users u
      LEFT JOIN welfare_ledger_entries l ON l.member_user_id = u.id
@@ -248,16 +251,25 @@ async function getStatement(memberUserId) {
 async function getGroupBalance() {
   const result = await query(
     `SELECT COALESCE(SUM(CASE WHEN entry_type = 'deposit' THEN amount ELSE -amount END), 0)::numeric(12,2) AS balance,
-            COALESCE(SUM(amount) FILTER (WHERE entry_type = 'deposit'), 0)::numeric(12,2) AS total_contributions
+            COALESCE(SUM(amount) FILTER (WHERE entry_type = 'deposit'), 0)::numeric(12,2) AS total_contributions,
+            (SELECT COUNT(*)::int FROM users
+             WHERE LOWER(TRIM(role)) IN ('member', 'chairperson', 'secretary', 'treasurer')
+               AND LOWER(TRIM(account_status)) = 'approved'
+               AND deleted_at IS NULL) AS active_member_count
      FROM welfare_ledger_entries
      WHERE member_user_id IS NOT NULL`
   );
   return result.rows[0];
 }
 
-async function requestWithdrawal({ amount, purpose, userId }) {
+async function requestWithdrawal({ amount, purpose, affectedMemberId, userId }) {
   const requestedAmount = assertAmount(amount, "Requested amount");
   const normalizedPurpose = requireText(purpose, "Purpose", 1000);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(affectedMemberId || "")) {
+    const error = new Error("Select the member whose welfare balance will be affected.");
+    error.statusCode = 400;
+    throw error;
+  }
   const requester = await query(
     `SELECT id, full_name, phone, role FROM users WHERE id = $1`,
     [userId]
@@ -266,11 +278,39 @@ async function requestWithdrawal({ amount, purpose, userId }) {
   try {
     const snapshot = requester.rows[0];
     await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(284731)");
+    const memberResult = await client.query(
+      `SELECT id, full_name FROM users
+       WHERE id = $1
+         AND LOWER(TRIM(role)) IN ('member', 'chairperson', 'secretary', 'treasurer')
+         AND LOWER(TRIM(account_status)) = 'approved'
+         AND deleted_at IS NULL
+       FOR UPDATE`,
+      [affectedMemberId]
+    );
+    if (!memberResult.rowCount) {
+      const error = new Error("The affected member must have an approved account.");
+      error.statusCode = 400;
+      throw error;
+    }
+    const balanceResult = await client.query(
+      `SELECT COALESCE(SUM(
+         CASE WHEN entry_type = 'deposit' THEN amount ELSE -amount END
+       ), 0)::numeric(12,2) AS balance
+       FROM welfare_ledger_entries
+       WHERE member_user_id = $1`,
+      [affectedMemberId]
+    );
+    if (Number(requestedAmount) > Number(balanceResult.rows[0].balance)) {
+      const error = new Error("Requested amount exceeds the affected member's available welfare balance.");
+      error.statusCode = 409;
+      throw error;
+    }
     const result = await client.query(
       `INSERT INTO welfare_withdrawal_requests
-       (requested_amount, purpose, requested_by, requester_snapshot)
-       VALUES ($1, $2, $3, $4::jsonb) RETURNING *`,
-      [requestedAmount, normalizedPurpose, userId, JSON.stringify(snapshot)]
+       (requested_amount, purpose, requested_by, requester_snapshot, affected_member_id)
+       VALUES ($1, $2, $3, $4::jsonb, $5) RETURNING *`,
+      [requestedAmount, normalizedPurpose, userId, JSON.stringify(snapshot), affectedMemberId]
     );
     await client.query(
       `INSERT INTO notifications (recipient_user_id, event_type, title, message)
@@ -279,7 +319,7 @@ async function requestWithdrawal({ amount, purpose, userId }) {
        WHERE LOWER(TRIM(role)) IN ('member', 'chairperson')
          AND account_status = 'approved'
               AND deleted_at IS NULL`,
-      [`A collective welfare withdrawal request for KSh ${requestedAmount} requires chairperson review.`]
+      [`A welfare withdrawal request for ${memberResult.rows[0].full_name}, amounting to KSh ${requestedAmount}, requires chairperson review. Purpose: ${normalizedPurpose}`]
     );
     await client.query("COMMIT");
     return result.rows[0];
@@ -294,10 +334,12 @@ async function requestWithdrawal({ amount, purpose, userId }) {
 async function listWithdrawals() {
   const result = await query(
     `SELECT r.*, requester.full_name AS requester_name,
+            affected.full_name AS affected_member_name,
             reviewer.full_name AS reviewer_name,
             COALESCE(deductions.total_amount, 0)::numeric(12,2) AS deducted_amount
      FROM welfare_withdrawal_requests r
      JOIN users requester ON requester.id = r.requested_by
+     LEFT JOIN users affected ON affected.id = r.affected_member_id
      LEFT JOIN users reviewer ON reviewer.id = r.reviewed_by
      LEFT JOIN LATERAL (
        SELECT SUM(entry.amount) AS total_amount
@@ -386,7 +428,7 @@ async function decideWithdrawal({ requestId, approved, reason, userId }) {
        SELECT id, 'welfare_withdrawal_decided', 'Welfare withdrawal request decided', $1
        FROM users WHERE role = 'member' AND account_status = 'approved'
        AND deleted_at IS NULL`,
-      [`The collective welfare withdrawal request was ${approved ? "approved" : "rejected"}.`]
+      [`The welfare withdrawal request for ${result.rows[0].affected_member_id ? "the affected member" : "the group"} was ${approved ? "approved" : "rejected"}.`]
     );
     await client.query("COMMIT");
     return result.rows[0];
@@ -412,14 +454,17 @@ async function executeWithdrawal({ requestId, userId }) {
       error.statusCode = 409;
       throw error;
     }
+    const affectedMemberId = request.rows[0].affected_member_id || null;
     const members = await client.query(
-      `SELECT u.id
+      `SELECT u.id, u.full_name
        FROM users u
        WHERE LOWER(TRIM(u.role)) IN ('member', 'chairperson', 'secretary', 'treasurer')
          AND LOWER(TRIM(u.account_status)) = 'approved'
          AND u.deleted_at IS NULL
+         AND ($1::uuid IS NULL OR u.id = $1)
        ORDER BY u.id
        FOR UPDATE OF u`
+      , [affectedMemberId]
     );
     const memberIds = members.rows.map((member) => member.id);
     const balancesResult = memberIds.length
@@ -453,7 +498,9 @@ async function executeWithdrawal({ requestId, userId }) {
       0n
     );
     if (requestedCents > totalCents) {
-      const error = new Error("Requested amount exceeds the available welfare balance.");
+      const error = new Error(affectedMemberId
+        ? "Requested amount exceeds the affected member's available welfare balance."
+        : "Requested amount exceeds the available welfare balance.");
       error.statusCode = 409;
       throw error;
     }
@@ -502,7 +549,9 @@ async function executeWithdrawal({ requestId, userId }) {
           welfare_withdrawal_request_id, recorded_by, description)
          VALUES ($1, 'deduction', $2, $3, $4, $5, $6, $7)`,
         [member.id, formatCents(amountCents), formatCents(member.balanceCents), formatCents(afterCents),
-         requestId, userId, "Proportional collective welfare withdrawal deduction"]
+         requestId, userId, affectedMemberId
+           ? "Welfare withdrawal deduction for the affected member"
+           : "Proportional collective welfare withdrawal deduction"]
       );
     }
     await client.query(
@@ -523,7 +572,9 @@ async function executeWithdrawal({ requestId, userId }) {
        SELECT id, 'welfare_withdrawal_executed', 'Collective welfare withdrawal executed',
               $1 FROM users WHERE role = 'member' AND account_status = 'approved'
               AND deleted_at IS NULL`,
-      [`KSh ${formatCents(requestedCents)} was deducted proportionally from contributor welfare balances.`]
+      [affectedMemberId
+        ? `KSh ${formatCents(requestedCents)} was withdrawn from ${contributors[0]?.full_name || "the affected member"}'s welfare account.`
+        : `KSh ${formatCents(requestedCents)} was deducted proportionally from contributor welfare balances.`]
     );
     await client.query("COMMIT");
     return updated.rows[0];

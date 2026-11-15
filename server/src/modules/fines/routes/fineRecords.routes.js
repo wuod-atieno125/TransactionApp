@@ -24,6 +24,12 @@ router.post(
   controller.issueFine
 );
 
+router.patch(
+  "/:id/due-date",
+  requireRole("chairperson"),
+  controller.setFineDueDate
+);
+
 router.post(
   "/:fineId/payments",
   requireRole("treasurer"),

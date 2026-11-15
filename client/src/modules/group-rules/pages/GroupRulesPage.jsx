@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import FeaturePage from '../../../shared/components/FeaturePage.jsx'
 import {
+  deleteGroupRule,
   getGroupRules,
   saveGroupRules,
 } from '../services/groupRulesService.js'
@@ -38,8 +39,11 @@ export default function GroupRulesPage({ user }) {
     String(user?.role ?? '').toLowerCase() === 'chairperson'
 
   const [rules, setRules] = useState('')
+  const [ruleId, setRuleId] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
@@ -51,7 +55,10 @@ export default function GroupRulesPage({ user }) {
 
     getGroupRules()
       .then((data) => {
-        if (active) setRules(extractRules(data))
+        if (active) {
+          setRules(extractRules(data))
+          setRuleId(data?.rule?.id || '')
+        }
       })
       .catch((err) => {
         if (active) {
@@ -76,6 +83,7 @@ export default function GroupRulesPage({ user }) {
     try {
       const result = await saveGroupRules(rules)
       setRules(extractRules(result) || rules)
+      setRuleId(result?.rule?.id || ruleId)
       setSuccess('Group rules saved.')
     } catch (err) {
       setError(
@@ -84,6 +92,24 @@ export default function GroupRulesPage({ user }) {
       )
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function handleDelete() {
+    if (!ruleId) return
+    setDeleting(true)
+    setError('')
+    setSuccess('')
+    try {
+      await deleteGroupRule()
+      setRuleId('')
+      setRules('')
+      setConfirmingDelete(false)
+      setSuccess('All group rules were deleted.')
+    } catch (err) {
+      setError(err.message || 'Could not delete the group rules.')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -128,6 +154,16 @@ export default function GroupRulesPage({ user }) {
             >
               {saving ? 'Saving…' : 'Save rules'}
             </button>
+            {ruleId && (
+              <button
+                type="button"
+                className="feature-button feature-button--danger"
+                onClick={() => setConfirmingDelete(true)}
+                disabled={saving || deleting}
+              >
+                Delete all group rules
+              </button>
+            )}
           </div>
         </form>
       ) : (
@@ -148,6 +184,18 @@ export default function GroupRulesPage({ user }) {
               No group rules have been added yet.
             </p>
           )}
+        </div>
+      )}
+      {canEdit && confirmingDelete && (
+        <div className="in-app-dialog-backdrop">
+          <section className="in-app-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-group-rules-title">
+            <h2 id="delete-group-rules-title">Delete the current group rules?</h2>
+            <p>This permanently removes all current and historical group rule versions. This action cannot be undone.</p>
+            <div className="in-app-dialog-actions">
+              <button type="button" className="secondary-button" onClick={() => setConfirmingDelete(false)} disabled={deleting}>Cancel</button>
+              <button type="button" className="feature-button feature-button--danger" onClick={handleDelete} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete rules'}</button>
+            </div>
+          </section>
         </div>
       )}
     </FeaturePage>

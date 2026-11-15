@@ -49,10 +49,21 @@ async function findFineById(fineId) {
     `SELECT
        f.*,
        u.full_name AS member_name,
-       r.title AS current_rule_title
+       r.title AS current_rule_title,
+       COALESCE(payments.amount_paid, 0)::NUMERIC(14,2) AS amount_paid,
+       CASE
+         WHEN f.due_date < CURRENT_DATE AND f.status <> 'paid'
+           THEN ROUND(f.assessed_amount * 1.5, 2)
+         ELSE f.assessed_amount
+       END::NUMERIC(14,2) AS effective_assessed_amount
      FROM fines f
      JOIN users u ON u.id = f.member_id
      LEFT JOIN fine_rules r ON r.id = f.fine_rule_id
+     LEFT JOIN (
+       SELECT fine_id, SUM(amount) AS amount_paid
+       FROM fine_payments
+       GROUP BY fine_id
+     ) payments ON payments.fine_id = f.id
      WHERE f.id = $1
      LIMIT 1`,
     [fineId]
@@ -97,14 +108,30 @@ async function listFines({ memberId, status, limit = 100, offset = 0 }) {
        f.rule_title,
        f.rule_description,
        f.rule_conditions,
-       f.assessed_amount,
+       f.assessed_amount AS original_assessed_amount,
+       CASE
+         WHEN f.due_date < CURRENT_DATE AND f.status <> 'paid'
+           THEN ROUND(f.assessed_amount * 1.5, 2)
+         ELSE f.assessed_amount
+       END::NUMERIC(14,2) AS assessed_amount,
+       CASE
+         WHEN f.due_date < CURRENT_DATE AND f.status <> 'paid'
+           THEN ROUND(f.assessed_amount * 0.5, 2)
+         ELSE 0
+       END::NUMERIC(14,2) AS late_penalty_amount,
        f.currency,
        f.issued_at,
        f.due_date,
        f.status,
        f.recorded_by,
        COALESCE(p.amount_paid, 0)::NUMERIC(14,2) AS amount_paid,
-       (f.assessed_amount - COALESCE(p.amount_paid, 0))::NUMERIC(14,2)
+       (
+         CASE
+           WHEN f.due_date < CURRENT_DATE AND f.status <> 'paid'
+             THEN ROUND(f.assessed_amount * 1.5, 2)
+           ELSE f.assessed_amount
+         END - COALESCE(p.amount_paid, 0)
+       )::NUMERIC(14,2)
          AS outstanding_amount
      FROM fines f
      JOIN users u ON u.id = f.member_id
@@ -162,6 +189,36 @@ async function createFine(client, data) {
   return result.rows[0];
 }
 
+async function setFineDueDate(client, fineId, dueDate) {
+  const result = await client.query(
+    `UPDATE fines
+     SET due_date = $2,
+         status = CASE
+         WHEN COALESCE((
+           SELECT SUM(payment.amount)
+           FROM fine_payments payment
+           WHERE payment.fine_id = fines.id
+         ), 0) >=
+           CASE WHEN $2 < CURRENT_DATE AND fines.status <> 'paid'
+             THEN ROUND(assessed_amount * 1.5, 2)
+             ELSE assessed_amount
+           END THEN 'paid'
+         WHEN COALESCE((
+           SELECT SUM(payment.amount)
+           FROM fine_payments payment
+           WHERE payment.fine_id = fines.id
+         ), 0) > 0 THEN 'partially_paid'
+         ELSE 'unpaid'
+       END,
+       updated_at = NOW()
+     WHERE fines.id = $1
+     AND fines.status <> 'paid'
+     RETURNING fines.*`,
+    [fineId, dueDate]
+  );
+  return result.rows[0] || null;
+}
+
 module.exports = {
   findActiveRuleById,
   findMember,
@@ -169,4 +226,5 @@ module.exports = {
   findFineById,
   listFines,
   createFine,
+  setFineDueDate,
 };

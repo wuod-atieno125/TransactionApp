@@ -8,6 +8,7 @@ import {
   getFineRules,
   getActiveFineMembers,
   issueFine,
+  setFineDueDate,
 } from "../services/fineApi";
 
 function FineRecordsPage({ user, role: suppliedRole }) {
@@ -24,11 +25,12 @@ function FineRecordsPage({ user, role: suppliedRole }) {
   const [success, setSuccess] = useState("");
   const [selectedFine, setSelectedFine] = useState(null);
   const [showIssueForm, setShowIssueForm] = useState(false);
+  const [dueDateDrafts, setDueDateDrafts] = useState({});
+  const [savingDueDateId, setSavingDueDateId] = useState("");
 
   const [form, setForm] = useState({
     fineRuleId: "",
     memberId: "",
-    dueDate: "",
     initialPaymentAmount: "0",
     initialPaymentMethod: "mpesa",
     initialPaymentReference: "",
@@ -127,7 +129,6 @@ function FineRecordsPage({ user, role: suppliedRole }) {
       await issueFine({
         fineRuleId: form.fineRuleId,
         memberId: form.memberId,
-        dueDate: form.dueDate || null,
         initialPaymentAmount: initialPaymentAmountValue,
         initialPaymentMethod: form.initialPaymentMethod,
         initialPaymentReference: form.initialPaymentReference.trim() || null,
@@ -141,7 +142,6 @@ function FineRecordsPage({ user, role: suppliedRole }) {
       setForm({
         fineRuleId: "",
         memberId: "",
-        dueDate: "",
         initialPaymentAmount: "0",
         initialPaymentMethod: "mpesa",
         initialPaymentReference: "",
@@ -152,6 +152,30 @@ function FineRecordsPage({ user, role: suppliedRole }) {
       setError(err.message || "Unable to issue fine.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSetDueDate(record, dueDate) {
+    if (!dueDate) {
+      setError("Choose the payment due date.");
+      return;
+    }
+    setSavingDueDateId(record.id);
+    setError("");
+    setSuccess("");
+    try {
+      await setFineDueDate(record.id, dueDate);
+      setDueDateDrafts(current => {
+        const next = { ...current };
+        delete next[record.id];
+        return next;
+      });
+      setSuccess(`Payment due date set for ${record.fine_number}.`);
+      await loadRecords();
+    } catch (err) {
+      setError(err.message || "Unable to update the fine payment due date.");
+    } finally {
+      setSavingDueDateId("");
     }
   }
 
@@ -222,17 +246,6 @@ function FineRecordsPage({ user, role: suppliedRole }) {
                   </option>
                 ))}
               </select>
-            </div>
-
-            <div className="fine-form-group">
-              <label htmlFor="dueDate">Due Date (Optional)</label>
-              <input
-                id="dueDate"
-                name="dueDate"
-                type="date"
-                value={form.dueDate}
-                onChange={handleFormChange}
-              />
             </div>
 
             <div className="fine-form-group">
@@ -331,6 +344,10 @@ function FineRecordsPage({ user, role: suppliedRole }) {
         loading={loading}
         role={role}
         onView={setSelectedFine}
+        onSetDueDate={role === "chairperson" ? handleSetDueDate : undefined}
+        onDueDateChange={(id, value) => setDueDateDrafts(current => ({ ...current, [id]: value }))}
+        dueDateDrafts={dueDateDrafts}
+        savingDueDateId={savingDueDateId}
       />
 
       <FineDetailsModal

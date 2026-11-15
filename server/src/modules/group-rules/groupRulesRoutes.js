@@ -96,6 +96,40 @@ router.get("/:id", requireAuth, async (req, res, next) => {
   }
 });
 
+router.delete(
+  "/",
+  requireAuth,
+  requireRole("chairperson"),
+  async (req, res, next) => {
+    let client;
+    try {
+      client = await pool.connect();
+      await client.query("BEGIN");
+      const result = await client.query(
+        `DELETE FROM group_rules
+         RETURNING id, version, content`
+      );
+      if (!result.rowCount) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ success: false, message: "There are no group rules to delete." });
+      }
+
+      await client.query(
+        `INSERT INTO audit_logs (actor_user_id, action, target_type, old_values)
+         VALUES ($1, 'group_rules_deleted', 'group_rules', $2::jsonb)`,
+        [req.session.user.id, JSON.stringify(result.rows)]
+      );
+      await client.query("COMMIT");
+      return res.json({ success: true, message: "Group rule version deleted." });
+    } catch (error) {
+      if (client) await client.query("ROLLBACK").catch(() => {});
+      return next(error);
+    } finally {
+      if (client) client.release();
+    }
+  }
+);
+
 // POST /api/group-rules
 // Create the first version or append a new version.
 router.post(

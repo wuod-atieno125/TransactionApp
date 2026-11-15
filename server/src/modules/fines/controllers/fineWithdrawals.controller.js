@@ -22,6 +22,15 @@ async function listWithdrawals(req, res, next) {
   }
 }
 
+async function getFundSummary(req, res, next) {
+  try {
+    const data = await service.getFundSummary();
+    return res.json({ success: true, data });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 async function getWithdrawal(req, res, next) {
   try {
     const data = await service.getWithdrawal(req.params.id);
@@ -101,6 +110,7 @@ async function executeWithdrawal(req, res, next) {
 
 module.exports = {
   listWithdrawals,
+  getFundSummary,
   getWithdrawal,
   initiateWithdrawal,
   decideWithdrawal,

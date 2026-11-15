@@ -20,13 +20,20 @@ export async function registerAccount(details) {
   })
 }
 
-export async function login(username, phone, password) {
+export async function login(identifier, password) {
   const result = await apiRequest('/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ username, phone, password }),
+    body: JSON.stringify({ identifier, password }),
   })
 
-  return result.user
+  return {
+    ...result.user,
+    sessionExpiresAt: result.sessionExpiresAt,
+  }
+}
+
+export function extendSession() {
+  return apiRequest('/auth/session/extend', { method: 'POST' })
 }
 
 export async function changePassword(currentPassword, newPassword) {
@@ -66,7 +73,10 @@ export function resetPassword(email, code, newPassword, username) {
 
 export async function getCurrentUser() {
   const result = await apiRequest('/auth/me')
-  return result.user
+  return {
+    ...result.user,
+    sessionExpiresAt: result.sessionExpiresAt,
+  }
 }
 
 export async function logout() {

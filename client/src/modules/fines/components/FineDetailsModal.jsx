@@ -80,6 +80,13 @@ function FineDetailsModal({ fine, onClose }) {
             </strong>
           </div>
 
+          {Number(fine.late_penalty_amount || 0) > 0 && (
+            <div className="fine-detail-row">
+              <span>50% Late Increase</span>
+              <strong>{formatAmount(fine.late_penalty_amount, fine.currency)}</strong>
+            </div>
+          )}
+
           <div className="fine-detail-row">
             <span>Amount Paid</span>
             <strong>

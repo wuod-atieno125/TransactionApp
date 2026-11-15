@@ -4,9 +4,15 @@ import LoginPage from '../modules/authentication/pages/LoginPage.jsx'
 import ForgotPasswordPage from '../modules/authentication/pages/ForgotPasswordPage.jsx'
 import SetNewPasswordPage from '../modules/authentication/pages/SetPasswordPage.jsx'
 import ResetPasswordPage from '../modules/authentication/pages/ResetPasswordPage.jsx'
-import { getCurrentUser, login, logout } from '../modules/authentication/services/authService.js'
+import {
+  extendSession as extendAuthSession,
+  getCurrentUser,
+  login,
+  logout,
+} from '../modules/authentication/services/authService.js'
 import '../shared/styles/App.css'
 import '../shared/styles/app-theme.css'
+import '../shared/styles/redesign.css'
 import RegisterPage from '../modules/authentication/pages/RegisterPage.jsx'
 import LandingPage from '../modules/authentication/pages/LandingPage.jsx'
 import SessionTimeout from '../shared/components/SessionTimeout.jsx'
@@ -53,8 +59,8 @@ export default function App() {
     }
   }, [])
 
-  async function handleLogin(username, phone, password) {
-    const signedInUser = await login(username, phone, password)
+  async function handleLogin(identifier, password) {
+    const signedInUser = await login(identifier, password)
     setUser(signedInUser)
     setPage(defaultPageFor(signedInUser))
     setAppError('')
@@ -78,8 +84,10 @@ export default function App() {
 
   async function handleExtendSession() {
     try {
-      const currentUser = await getCurrentUser()
-      setUser(currentUser)
+      const session = await extendAuthSession()
+      setUser(currentUser => currentUser
+        ? { ...currentUser, sessionExpiresAt: session.sessionExpiresAt }
+        : currentUser)
       return true
     } catch (error) {
       if (error.status === 401) {
@@ -265,6 +273,7 @@ if (authPage === 'set-new-password') {
       />
       <SessionTimeout
         userId={user.id}
+        expiresAt={user.sessionExpiresAt}
         onExtend={handleExtendSession}
         onLogout={handleLogout}
         loggingOut={loggingOut}

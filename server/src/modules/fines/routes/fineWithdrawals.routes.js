@@ -6,6 +6,12 @@ const controller = require("../controllers/fineWithdrawals.controller");
 const router = express.Router();
 
 router.get(
+  "/fund-summary",
+  requireRole("member", "treasurer", "chairperson", "secretary"),
+  controller.getFundSummary
+);
+
+router.get(
   "/",
   requireRole("treasurer", "chairperson"),
   controller.listWithdrawals

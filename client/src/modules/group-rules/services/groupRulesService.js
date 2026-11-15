@@ -10,3 +10,9 @@ export function saveGroupRules(rules) {
     body: JSON.stringify({ content: rules }),
   })
 }
+
+export function deleteGroupRule() {
+  return apiRequest('/group-rules', {
+    method: 'DELETE',
+  })
+}

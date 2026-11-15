@@ -84,7 +84,9 @@ export default function WelfareTransactionsPage({ user }) {
   const [transactionToReverse, setTransactionToReverse] = useState(null)
   const [reversalReason, setReversalReason] = useState('')
   const [loading, setLoading] = useState(true)
-  const [membersLoading, setMembersLoading] = useState(false)
+  const [membersLoading, setMembersLoading] = useState(
+    String(user?.role || '').toLowerCase().replace(/\s+/g, '') === 'treasurer',
+  )
   const [reversalRequestsLoading, setReversalRequestsLoading] = useState(true)
   const [reversalBusyId, setReversalBusyId] = useState('')
   const [reversalBusyAction, setReversalBusyAction] = useState('')
@@ -109,7 +111,11 @@ export default function WelfareTransactionsPage({ user }) {
   const [reportMonth, setReportMonth] = useState(currentNairobiMonth)
   const [reportError, setReportError] = useState('')
   const [reportLoading, setReportLoading] = useState(false)
-  const [withdrawalForm, setWithdrawalForm] = useState({ amount: '', purpose: '' })
+  const [withdrawalForm, setWithdrawalForm] = useState({
+    affectedMemberId: '',
+    amount: '',
+    purpose: '',
+  })
   const [requirementForm, setRequirementForm] = useState({ amount: '', reason: '' })
   const [reportWeek, setReportWeek] = useState(currentNairobiWeekStart)
   const [sectionBusy, setSectionBusy] = useState(false)
@@ -223,6 +229,20 @@ export default function WelfareTransactionsPage({ user }) {
       const activeRequirement = requirements.status === 'fulfilled'
         ? requirements.value.find(item => !item.ended_at) || requirements.value[0] || null
         : null
+      const loadErrors = []
+      if (canViewCollectiveBalance && balance.status === 'rejected') {
+        loadErrors.push(`Unable to load the welfare balance: ${balance.reason?.message || 'Request failed.'}`)
+      }
+      if (requirements.status === 'rejected') {
+        loadErrors.push(`Unable to load welfare requirements: ${requirements.reason?.message || 'Request failed.'}`)
+      }
+      if (canViewFund && withdrawals.status === 'rejected') {
+        loadErrors.push(`Unable to load welfare withdrawals: ${withdrawals.reason?.message || 'Request failed.'}`)
+      }
+      if (user?.id && statement.status === 'rejected') {
+        loadErrors.push(`Unable to load your welfare statement: ${statement.reason?.message || 'Request failed.'}`)
+      }
+      if (loadErrors.length) setError(loadErrors.join(' '))
       setWelfareOverview({
         balance: balance.status === 'fulfilled' ? balance.value : null,
         requirement: activeRequirement,
@@ -300,8 +320,10 @@ export default function WelfareTransactionsPage({ user }) {
     event.preventDefault()
     setSectionBusy(true)
     try {
-      await requestWelfareWithdrawal(withdrawalForm)
-      setWithdrawalForm({ amount: '', purpose: '' })
+      await requestWelfareWithdrawal({
+        ...withdrawalForm,
+      })
+      setWithdrawalForm({ affectedMemberId: '', amount: '', purpose: '' })
       await refreshWelfareData()
       setSuccess('Welfare withdrawal request submitted for chairperson review.')
     } catch (requestError) {
@@ -733,6 +755,7 @@ export default function WelfareTransactionsPage({ user }) {
             <div className="card-heading"><div><h2>Your welfare statement</h2><p>Your balance and contribution history are private to your account.</p></div></div>
             <strong className="welfare-detail-total">{formatCurrency(welfareOverview.statement?.balance)}</strong>
             <p className="feature-muted">Total contributions: {formatCurrency(welfareOverview.statement?.total_contributions)}</p>
+            <p className="feature-muted">Total welfare withdrawn from your account: {formatCurrency(welfareOverview.statement?.total_welfare_withdrawn)}</p>
             <button className="secondary-button" type="button" onClick={() => setActiveSection('contributions')}>View contribution activity</button>
           </article>
           {canViewFund && (
@@ -749,10 +772,24 @@ export default function WelfareTransactionsPage({ user }) {
         <section className="welfare-detail-grid">
           {canRequestWithdrawal && (
             <form className="content-card feature-form" onSubmit={handleWithdrawalSubmit}>
-              <div className="card-heading"><div><h2>Request welfare support</h2><p>Requests are reviewed by the chairperson before execution.</p></div></div>
-              <label>Amount (KES)<input className="feature-input" type="number" min="0.01" step="0.01" required value={withdrawalForm.amount} onChange={event => setWithdrawalForm({ ...withdrawalForm, amount: event.target.value })} /></label>
-              <label>Purpose<textarea className="feature-textarea" minLength="3" maxLength="1000" required value={withdrawalForm.purpose} onChange={event => setWithdrawalForm({ ...withdrawalForm, purpose: event.target.value })} /></label>
-              <button className="primary-button" disabled={sectionBusy} type="submit">{sectionBusy ? 'Submitting…' : 'Submit withdrawal request'}</button>
+              <div className="card-heading"><div><h2>Request welfare support</h2><p>Choose the affected member. The request shows the member, amount and purpose for chairperson review.</p></div></div>
+              <label>Affected member
+                <select
+                  className="feature-input"
+                  required
+                  value={withdrawalForm.affectedMemberId || ''}
+                  onChange={event => setWithdrawalForm(current => ({ ...current, affectedMemberId: event.target.value }))}
+                  disabled={membersLoading}
+                >
+                  <option value="">{membersLoading ? 'Loading approved members…' : 'Select the affected member'}</option>
+                  {members.map(member => (
+                    <option key={member.id} value={member.id}>{member.fullName}</option>
+                  ))}
+                </select>
+              </label>
+              <label>Amount (KES)<input className="feature-input" type="number" min="0.01" step="0.01" required value={withdrawalForm.amount} onChange={event => setWithdrawalForm(current => ({ ...current, amount: event.target.value }))} /></label>
+              <label>Purpose<textarea className="feature-textarea" minLength="3" maxLength="1000" required value={withdrawalForm.purpose} onChange={event => setWithdrawalForm(current => ({ ...current, purpose: event.target.value }))} /></label>
+              <button className="primary-button" disabled={sectionBusy || membersLoading || !withdrawalForm.affectedMemberId} type="submit">{sectionBusy ? 'Submitting…' : 'Submit withdrawal request'}</button>
             </form>
           )}
           <article className="content-card">
@@ -760,7 +797,7 @@ export default function WelfareTransactionsPage({ user }) {
             <div className="welfare-request-list">
               {welfareOverview.withdrawals.length === 0 ? <p className="empty-state">No withdrawal requests yet.</p> : welfareOverview.withdrawals.map(request => (
                 <div className="welfare-request" key={request.id}>
-                  <div><strong>{formatCurrency(request.requested_amount)}</strong><p>{request.purpose}</p><small>{request.status}</small></div>
+                  <div><strong>{request.affected_member_name || 'Member'} · {formatCurrency(request.requested_amount)}</strong><p>{request.purpose}</p><small>{request.status}</small></div>
                   {canApproveWithdrawal && request.status === 'pending' && (
                     <div className="approval-actions">
                       <button className="secondary-button" type="button" disabled={sectionBusy} onClick={() => handleWithdrawalAction(request, 'reject')}>Reject</button>

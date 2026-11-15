@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 import PageHeader from '../../../shared/components/PageHeader.jsx'
-import TransactionTable from '../../transactions/components/TransactionTable.jsx'
-import { getTransactions } from '../../transactions/services/transactionService.js'
 import { getDashboardOverview } from '../services/dashboardService.js'
 import { getPaymentDestination } from '../../group-management/services/paymentDestinationService.js'
 import { getNextMeeting } from '../../meetings/services/meetingsService.js'
@@ -56,6 +54,12 @@ function getOverviewStats(overview, role) {
     dashboard.contributions || dashboard
 
   const members = dashboard.members || {}
+  const withdrawals = dashboard.withdrawals || {}
+  const withdrawalSummary = {
+    label: 'Total withdrawn',
+    value: formatCurrency(withdrawals.total_withdrawn ?? 0),
+    detail: `Welfare: ${formatCurrency(withdrawals.welfare_withdrawn ?? 0)} · Fine fund: ${formatCurrency(withdrawals.fines_withdrawn ?? 0)}`,
+  }
 
   if (['member', 'secretary'].includes(role)) {
     return [
@@ -98,6 +102,12 @@ function getOverviewStats(overview, role) {
         ).toLocaleString('en-KE'),
         detail: 'Welfare requests awaiting chairperson review',
       },
+      {
+        label: 'Approved members',
+        value: Number(members.approved_members ?? 0).toLocaleString('en-KE'),
+        detail: 'Approved members and office holders',
+      },
+      withdrawalSummary,
     ]
   }
 
@@ -124,8 +134,9 @@ function getOverviewStats(overview, role) {
       value: Number(
         members.approved_members ?? 0,
       ).toLocaleString('en-KE'),
-      detail: 'Approved group members',
+      detail: 'Approved members and office holders',
     },
+    withdrawalSummary,
   ]
 }
 
@@ -138,7 +149,7 @@ export default function DashboardPage({ user, onNavigate }) {
   const showAccountMeetingSummary = ['member', 'chairperson', 'treasurer'].includes(role)
 
   const [overview, setOverview] = useState(null)
-  const [transactions, setTransactions] = useState([])
+  const [activitySummary, setActivitySummary] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [paymentDestination, setPaymentDestination] = useState(null)
@@ -155,36 +166,23 @@ export default function DashboardPage({ user, onNavigate }) {
       setError('')
 
       try {
-        const requests = [
-          getDashboardOverview(),
-          getTransactions({ limit: 5, offset: 0 }),
-        ]
+        const requests = [getDashboardOverview()]
         if (showAccountMeetingSummary) requests.push(getPaymentDestination())
 
         const results = await Promise.allSettled(requests)
 
         if (!active) return
 
-        const [overviewResult, transactionsResult] = results
-        const paymentResult = results[2]
+        const [overviewResult] = results
+        const paymentResult = results[1]
 
         if (overviewResult.status === 'fulfilled') {
           setOverview(overviewResult.value)
+          setActivitySummary(overviewResult.value.dashboard?.activitySummary || [])
         } else {
           setError(
             overviewResult.reason?.message ||
               'Unable to load dashboard statistics.',
-          )
-        }
-
-        if (transactionsResult.status === 'fulfilled') {
-          setTransactions(
-            transactionsResult.value.transactions,
-          )
-        } else if (overviewResult.status === 'fulfilled') {
-          setError(
-            transactionsResult.reason?.message ||
-              'Dashboard statistics loaded, but recent transactions could not be loaded.',
           )
         }
 
@@ -240,6 +238,7 @@ export default function DashboardPage({ user, onNavigate }) {
   const stats = overview
     ? getOverviewStats(overview, role)
     : []
+  const canViewGroupFinancialActivity = ['chairperson', 'treasurer'].includes(role)
 
   return (
     <>
@@ -313,29 +312,49 @@ export default function DashboardPage({ user, onNavigate }) {
           <section className="content-card">
             <div className="card-heading">
               <div>
-                <h2>Recent transactions</h2>
+                <h2>{canViewGroupFinancialActivity ? 'Group financial activity' : 'Your financial activity'}</h2>
                 <p>
-                  {['member', 'secretary'].includes(role)
-                    ? 'Your recent contribution transactions.'
-                    : 'Latest contribution transactions recorded for your group.'}
+                  {canViewGroupFinancialActivity
+                    ? 'Summary of all welfare and fine activity for your group.'
+                    : 'Summary of your own welfare and fine activity.'}
                 </p>
               </div>
-
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => onNavigate?.('welfareContributions')}
-              >
-                View all →
-              </button>
+              <div className="dashboard-activity-links">
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => onNavigate?.('welfareContributions')}
+                >
+                  Welfare records →
+                </button>
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => onNavigate?.('fines')}
+                >
+                  Fines and penalties →
+                </button>
+              </div>
             </div>
 
-            {transactions.length > 0 ? (
-              <TransactionTable rows={transactions} />
+            {activitySummary.length > 0 ? (
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>ACTIVITY</th><th>RECORDS</th><th>TOTAL AMOUNT</th><th>LAST ACTIVITY</th></tr></thead>
+                  <tbody>
+                    {activitySummary.map(item => (
+                      <tr key={item.activity_type}>
+                        <td>{item.activity_type}</td>
+                        <td>{Number(item.record_count).toLocaleString('en-KE')}</td>
+                        <td className="amount">{formatCurrency(item.total_amount)}</td>
+                        <td>{item.latest_at ? new Intl.DateTimeFormat('en-KE', { dateStyle: 'medium' }).format(new Date(item.latest_at)) : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             ) : (
-              <p className="empty-state">
-                No recent transactions are available.
-              </p>
+              <p className="empty-state">No financial activity is available.</p>
             )}
           </section>
         </>

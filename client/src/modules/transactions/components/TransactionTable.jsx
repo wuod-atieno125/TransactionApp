@@ -48,8 +48,11 @@ export default function TransactionTable({
       const statusTone = decisionIsRecent
         ? reversalRequestStatus === 'rejected' ? 'danger' : 'success'
         : status === 'Reversed' ? 'danger' : 'success'
+      const canRequestChairpersonApproval = canReverse &&
+        reversalRequestStatus === 'pending_treasurer' &&
+        row.reversal_requester_role === 'member'
       const requestPending = reversalRequestStatus === 'pending' ||
-        reversalRequestStatus === 'pending_treasurer' ||
+        (reversalRequestStatus === 'pending_treasurer' && !canRequestChairpersonApproval) ||
         reversalRequestStatus === 'pending_chairperson'
       const reversalExpired = (
         row.reversal_allowed === false ||
@@ -59,6 +62,7 @@ export default function TransactionTable({
       const canRequestThisReversal = canRequestReversal
         ? row.can_request_reversal !== false
         : row.can_request_reversal === true
+      const canTakeReversalAction = canRequestThisReversal || canRequestChairpersonApproval
 
       return (
         <tr key={row.id || reference}>
@@ -76,7 +80,7 @@ export default function TransactionTable({
           </td>
           {showAction && (
             <td>
-              {row.status === 'active' && !requestPending && (canReverse || canRequestThisReversal) ? (
+              {row.status === 'active' && !requestPending && canTakeReversalAction ? (
                 <button
                   className="transaction-reverse-button"
                   type="button"
@@ -94,6 +98,8 @@ export default function TransactionTable({
                         : 'Request reversal'
                     : reversalExpired ? 'Reversal disabled' : 'Request approval'}
                 </button>
+              ) : row.status === 'active' && canReverse && !requestPending ? (
+                <span className="transaction-action-muted">Waiting for member request</span>
               ) : (
                 <span className="transaction-action-muted">
                   {requestPending ? 'Under review' : '—'}

@@ -1,5 +1,33 @@
 const { query } = require("../../config/database");
 
+function clearSessionCookie(res) {
+  res.clearCookie("transaction.sid", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    path: "/",
+  });
+}
+
+function rejectExpiredSession(req, res, next) {
+  if (!req.session) {
+    clearSessionCookie(res);
+    return res.status(401).json({
+      success: false,
+      message: "Your session has expired. Please log in again.",
+    });
+  }
+
+  req.session.destroy((error) => {
+    if (error) return next(error);
+    clearSessionCookie(res);
+    return res.status(401).json({
+      success: false,
+      message: "Your session has expired. Please log in again.",
+    });
+  });
+}
+
 async function requireAuth(req, res, next) {
   try {
     const sessionUser = req.session?.user;
@@ -9,6 +37,11 @@ async function requireAuth(req, res, next) {
         success: false,
         message: "Authentication required.",
       });
+    }
+
+    const expiresAt = Number(req.session.authExpiresAt);
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+      return rejectExpiredSession(req, res, next);
     }
 
     const result = await query(
@@ -26,7 +59,7 @@ async function requireAuth(req, res, next) {
         req.session.destroy(() => {});
       }
 
-      res.clearCookie("transaction.sid");
+      clearSessionCookie(res);
 
       return res.status(401).json({
         success: false,

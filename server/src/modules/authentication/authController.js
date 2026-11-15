@@ -3,6 +3,7 @@
 const authService = require("./authService");
 const emailVerificationService = require("./emailVerificationService");
 const passwordRecoveryService = require("./passwordRecoveryService");
+const { SESSION_DURATION_MS } = require("../../shared/sessionConfig");
 
 function getRegistrationFields(body) {
   return {
@@ -79,6 +80,7 @@ async function register(req, res, next) {
 async function login(req, res, next) {
   try {
     const user = await authService.login({
+      identifier: req.body.identifier,
       username: req.body.username,
       phone: req.body.phone,
       password: req.body.password,
@@ -90,12 +92,30 @@ async function login(req, res, next) {
 
     await regenerateSession(req.session);
     req.session.user = user;
+    req.session.authExpiresAt = Date.now() + SESSION_DURATION_MS;
+    req.session.cookie.maxAge = SESSION_DURATION_MS;
     await saveSession(req.session);
 
     return res.status(200).json({
       success: true,
       message: "Login successful.",
       user,
+      sessionExpiresAt: req.session.authExpiresAt,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function extendSession(req, res, next) {
+  try {
+    req.session.authExpiresAt = Date.now() + SESSION_DURATION_MS;
+    req.session.cookie.maxAge = SESSION_DURATION_MS;
+    await saveSession(req.session);
+
+    return res.status(200).json({
+      success: true,
+      sessionExpiresAt: req.session.authExpiresAt,
     });
   } catch (error) {
     return next(error);
@@ -171,6 +191,7 @@ async function resetPassword(req, res, next) {
 module.exports = {
   register,
   login,
+  extendSession,
   changePassword,
   forgotPassword,
   resetPassword,

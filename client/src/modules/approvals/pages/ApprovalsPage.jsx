@@ -12,10 +12,15 @@ import {
   decideTransactionReversal,
   getTransactionReversalRequests,
 } from '../../transactions/services/transactionService.js'
+import {
+  decideWelfareWithdrawal,
+  getWelfareWithdrawals,
+} from '../../welfare/services/welfareApi.jsx'
 import { formatCurrency } from '../../../shared/utils/formatCurrency.js'
 import useAutoDismiss from '../../../shared/hooks/useAutoDismiss.js'
 
 export default function ApprovalsPage() {
+  const [activeTab, setActiveTab] = useState('registrations')
   const [members, setMembers] = useState([])
   const [loading, setLoading] = useState(true)
   const [deletionRequests, setDeletionRequests] = useState([])
@@ -33,6 +38,9 @@ export default function ApprovalsPage() {
   const [busyId, setBusyId] = useState('')
   const [busyAction, setBusyAction] = useState('')
   const [reversalBusyAction, setReversalBusyAction] = useState('')
+  const [welfareWithdrawals, setWelfareWithdrawals] = useState([])
+  const [welfareWithdrawalLoading, setWelfareWithdrawalLoading] = useState(true)
+  const [welfareWithdrawalBusyId, setWelfareWithdrawalBusyId] = useState('')
 
   useAutoDismiss(error, setError)
   useAutoDismiss(success, setSuccess)
@@ -51,6 +59,23 @@ export default function ApprovalsPage() {
         if (active) setLoading(false)
       })
 
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    getWelfareWithdrawals()
+      .then(result => {
+        if (active) setWelfareWithdrawals(result.filter(request => request.status === 'pending'))
+      })
+      .catch(requestError => {
+        if (active) setError(requestError.message || 'Unable to load welfare withdrawal requests.')
+      })
+      .finally(() => {
+        if (active) setWelfareWithdrawalLoading(false)
+      })
     return () => {
       active = false
     }
@@ -183,6 +208,21 @@ export default function ApprovalsPage() {
     submitDeletionDecision(request, decision)
   }
 
+  async function decideWelfareRequest(request, approved) {
+    setWelfareWithdrawalBusyId(request.id)
+    setError('')
+    setSuccess('')
+    try {
+      await decideWelfareWithdrawal(request.id, approved, '')
+      setWelfareWithdrawals(current => current.filter(item => item.id !== request.id))
+      setSuccess(`Welfare withdrawal ${approved ? 'approved' : 'rejected'}.`)
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to review this welfare withdrawal.')
+    } finally {
+      setWelfareWithdrawalBusyId('')
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -193,7 +233,26 @@ export default function ApprovalsPage() {
       {error && <p className="app-error" role="alert">{error}</p>}
       {success && <p className="account-success" role="status">{success}</p>}
 
-      <section className="content-card">
+      <nav className="approval-section-tabs" aria-label="Approval request categories">
+        {[
+          ['registrations', `Member registrations (${members.length})`],
+          ['reversals', `Transaction reversals (${reversalRequests.length})`],
+          ['welfare', `Welfare withdrawals (${welfareWithdrawals.length})`],
+          ['deletions', `Account deletions (${deletionRequests.length})`],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className={activeTab === key ? 'active' : ''}
+            aria-pressed={activeTab === key}
+            onClick={() => setActiveTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {activeTab === 'reversals' && <section className="content-card">
         <div className="account-card-heading">
           <div>
             <h2>Transaction reversal requests</h2>
@@ -281,9 +340,42 @@ export default function ApprovalsPage() {
             ))}
           </section>
         )}
-      </section>
+      </section>}
 
-      <section className="content-card">
+      {activeTab === 'welfare' && <section className="content-card">
+        <div className="account-card-heading">
+          <div>
+            <h2>Welfare withdrawal requests</h2>
+            <p>Review the affected member, requested amount, and purpose before deciding.</p>
+          </div>
+        </div>
+        {welfareWithdrawalLoading ? (
+          <p>Loading welfare withdrawal requests…</p>
+        ) : welfareWithdrawals.length === 0 ? (
+          <p className="empty-state">There are no pending welfare withdrawal requests.</p>
+        ) : (
+          <section className="approval-grid">
+            {welfareWithdrawals.filter(request => request.status === 'pending').map(request => (
+              <article className="content-card approval-card" key={request.id}>
+                <h3>{request.affected_member_name || 'Member not specified'}</h3>
+                <p><strong>Amount:</strong> {formatCurrency(request.requested_amount)}</p>
+                <p><strong>Purpose:</strong> {request.purpose}</p>
+                <p><strong>Requested by:</strong> {request.requester_name || 'Treasurer'}</p>
+                <div className="approval-actions">
+                  <button className="secondary-button" type="button" disabled={welfareWithdrawalBusyId === request.id} onClick={() => decideWelfareRequest(request, false)}>
+                    {welfareWithdrawalBusyId === request.id ? 'Reviewing…' : 'Reject'}
+                  </button>
+                  <button className="primary-button" type="button" disabled={welfareWithdrawalBusyId === request.id} onClick={() => decideWelfareRequest(request, true)}>
+                    {welfareWithdrawalBusyId === request.id ? 'Reviewing…' : 'Approve'}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
+      </section>}
+
+      {activeTab === 'deletions' && <section className="content-card">
         <div className="account-card-heading">
           <div>
             <h2>Member account deletion requests</h2>
@@ -408,9 +500,9 @@ export default function ApprovalsPage() {
             </section>
           </div>
         )}
-      </section>
+      </section>}
 
-      {loading ? (
+      {activeTab === 'registrations' && (loading ? (
         <section className="content-card"><p>Loading registrations…</p></section>
       ) : members.length === 0 ? (
         <section className="content-card">
@@ -457,7 +549,7 @@ export default function ApprovalsPage() {
             ))}
           </section>
         </>
-      )}
+      ))}
     </>
   )
 }

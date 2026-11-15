@@ -41,8 +41,8 @@ export default function WelfareSummary({ balance, statement, requirement, withdr
         </article>
         <article className="welfare-metric-card">
           <span className="welfare-metric-label">Active member support</span>
-          <strong>{coverage}%</strong>
-          <small><Users size={14} /> Fund retention level</small>
+          <strong>{Number(balance?.active_member_count || 0).toLocaleString('en-KE')}</strong>
+          <small><Users size={14} /> Active members supported · {coverage}% fund retention</small>
         </article>
         <article className="welfare-metric-card">
           <span className="welfare-metric-label">Requests in review</span>

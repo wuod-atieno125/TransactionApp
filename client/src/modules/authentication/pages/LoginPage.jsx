@@ -1,13 +1,12 @@
 
 import { useState } from 'react'
-import { ArrowRight, LockKeyhole, Smartphone } from 'lucide-react'
+import { ArrowRight, LockKeyhole } from 'lucide-react'
 import AuthLayout from '../components/AuthLayout.jsx'
 import PasswordInput from '../../../shared/components/PasswordInput.jsx'
 import useAutoDismiss from '../../../shared/hooks/useAutoDismiss.js'
 
 export default function LoginPage({ onLogin, onRegister, onForgotPassword, onHome }) {
-  const [username, setUsername] = useState('')
-  const [phone, setPhone] = useState('')
+  const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -20,7 +19,7 @@ export default function LoginPage({ onLogin, onRegister, onForgotPassword, onHom
     setSubmitting(true)
 
     try {
-      await onLogin(username.trim(), phone.trim(), password)
+      await onLogin(identifier.trim(), password)
     } catch (err) {
       setError(
         err.message ||
@@ -39,34 +38,17 @@ export default function LoginPage({ onLogin, onRegister, onForgotPassword, onHom
       onHome={onHome}
     >
       <form className="auth-form" onSubmit={handleSubmit}>
-          <label htmlFor="login-username">Username</label>
+          <label htmlFor="login-identifier">Username or phone number</label>
           <span className="auth-input-icon-wrap">
             <input
-              id="login-username"
-              name="username"
+              id="login-identifier"
+              name="identifier"
               type="text"
               autoComplete="username"
-              placeholder="Enter your username"
-              value={username}
-              onChange={event => setUsername(event.target.value)}
-              minLength={3}
+              placeholder="Enter your username or phone number"
+              value={identifier}
+              onChange={event => setIdentifier(event.target.value)}
               maxLength={30}
-              required
-            />
-          </span>
-
-          <label htmlFor="login-phone">Phone number</label>
-          <span className="auth-input-icon-wrap">
-            <Smartphone className="auth-input-icon" size={18} aria-hidden="true" />
-            <input
-              id="login-phone"
-              name="phone"
-              type="tel"
-              autoComplete="tel"
-              inputMode="tel"
-              placeholder="Enter your registered phone number"
-              value={phone}
-              onChange={event => setPhone(event.target.value)}
               required
             />
           </span>

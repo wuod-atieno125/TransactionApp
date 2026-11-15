@@ -22,6 +22,8 @@ function FineRulesPage({ user, role: suppliedRole }) {
   const [success, setSuccess] = useState("");
   const [formMode, setFormMode] = useState("");
   const [selectedRule, setSelectedRule] = useState(null);
+  const [retiringRule, setRetiringRule] = useState(null);
+  const [retiring, setRetiring] = useState(false);
 
   const loadRules = useCallback(async () => {
     try {
@@ -80,22 +82,24 @@ function FineRulesPage({ user, role: suppliedRole }) {
   }
 
   async function handleRetire(rule) {
-    const confirmed = window.confirm(
-      `Retire rule ${rule.rule_code}, version ${rule.version}?`
-    );
+    setRetiringRule(rule);
+  }
 
-    if (!confirmed) return;
-
+  async function confirmRetire() {
+    if (!retiringRule) return;
     setError("");
     setSuccess("");
-
+    setRetiring(true);
     try {
-      await updateFineRuleStatus(rule.id, "retired");
+      await updateFineRuleStatus(retiringRule.id, "retired");
       setSuccess("Fine rule retired successfully.");
+      setRetiringRule(null);
       setLoading(true);
       await loadRules();
     } catch (err) {
       setError(err.message || "Unable to retire fine rule.");
+    } finally {
+      setRetiring(false);
     }
   }
 
@@ -168,6 +172,18 @@ function FineRulesPage({ user, role: suppliedRole }) {
 
       <FineFeedback message={error} type="error" />
       <FineFeedback message={success} type="success" />
+      {retiringRule && (
+        <div className="in-app-dialog-backdrop">
+          <section className="in-app-dialog" role="alertdialog" aria-modal="true" aria-labelledby="retire-rule-title">
+            <h2 id="retire-rule-title">Retire fine rule?</h2>
+            <p>Retire {retiringRule.rule_code}, version {retiringRule.version}? Existing fine records will remain unchanged.</p>
+            <div className="in-app-dialog-actions">
+              <button type="button" className="fine-button fine-button-secondary" onClick={() => setRetiringRule(null)} disabled={retiring}>Cancel</button>
+              <button type="button" className="fine-button fine-button-danger" onClick={confirmRetire} disabled={retiring}>{retiring ? "Retiring…" : "Confirm retirement"}</button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {formMode === "create" || formMode === "version" ? (
         <FineRuleForm

@@ -78,8 +78,22 @@ function validateRegistration(body) {
 }
 
 function validateLogin(body) {
-  const unknown = rejectUnknownFields(body, ["username", "phone", "password"]);
+  const unknown = rejectUnknownFields(body, ["identifier", "username", "phone", "password"]);
   if (unknown) return unknown;
+
+  if (typeof body.identifier === "string") {
+    const identifier = body.identifier.trim();
+    const isUsername = /^[a-zA-Z0-9_]{3,30}$/.test(identifier);
+    if (!isUsername && !isKenyanMobilePhone(identifier)) {
+      return "Enter your valid username or registered phone number.";
+    }
+
+    if (typeof body.password !== "string" || body.password.length < 1 || body.password.length > 40) {
+      return "Password is required and must not exceed 40 characters";
+    }
+
+    return null;
+  }
 
   const username = body.username;
   const phone = body.phone;

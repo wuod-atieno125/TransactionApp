@@ -2,6 +2,7 @@
 
 const bcrypt = require("bcryptjs");
 const { getClient, query } = require("../../config/database");
+const { isKenyanMobilePhone } = require("../../shared/utilities/phoneNumber");
 
 function authError(message, statusCode) {
   const error = new Error(message);
@@ -101,19 +102,34 @@ if (!verification.rowCount) {
   }
 }
 
-async function login({ username, phone, password }) {
-  const normalizedPhone = normalizePhone(phone);
-  const normalizedUsername = String(username || "").trim().toLowerCase();
-
-  const result = await query(
-    `SELECT id, full_name, role, account_status, password_hash
-       FROM users
-      WHERE normalized_phone = $1
-        AND LOWER(username) = $2
-        AND deleted_at IS NULL
-      LIMIT 1`,
-    [normalizedPhone, normalizedUsername]
-  );
+async function login({ identifier, username, phone, password }) {
+  const result = typeof identifier === "string"
+    ? isKenyanMobilePhone(identifier)
+      ? await query(
+        `SELECT id, full_name, role, account_status, password_hash
+           FROM users
+          WHERE normalized_phone = $1
+            AND deleted_at IS NULL
+          LIMIT 1`,
+        [normalizePhone(identifier)]
+      )
+      : await query(
+      `SELECT id, full_name, role, account_status, password_hash
+         FROM users
+        WHERE deleted_at IS NULL
+          AND LOWER(username) = LOWER($1)
+        LIMIT 1`,
+      [identifier.trim()]
+    )
+    : await query(
+      `SELECT id, full_name, role, account_status, password_hash
+         FROM users
+        WHERE normalized_phone = $1
+          AND LOWER(username) = $2
+          AND deleted_at IS NULL
+        LIMIT 1`,
+      [normalizePhone(phone), String(username || "").trim().toLowerCase()]
+    );
 
   const user = result.rows[0];
 

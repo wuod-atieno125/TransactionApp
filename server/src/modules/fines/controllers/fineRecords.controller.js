@@ -49,9 +49,23 @@ async function issueFine(req, res, next) {
   }
 }
 
+async function setFineDueDate(req, res, next) {
+  try {
+    const data = await service.setFineDueDate(req.params.id, req.body?.dueDate, actorFromRequest(req).id);
+    return res.json({
+      success: true,
+      message: "Fine payment due date updated successfully.",
+      data,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   listFines,
   listActiveMembers,
   getFine,
   issueFine,
+  setFineDueDate,
 };

@@ -58,6 +58,12 @@ export const issueFine = (data) =>
     body: JSON.stringify(data),
   });
 
+export const setFineDueDate = (id, dueDate) =>
+  apiRequest(`/fines/records/${encodeURIComponent(id)}/due-date`, {
+    method: "PATCH",
+    body: JSON.stringify({ dueDate }),
+  });
+
 // --------------------------------------------------
 // FINE PAYMENTS
 // --------------------------------------------------
@@ -87,6 +93,9 @@ export const getFineWithdrawals = (params = {}) => {
     `/fines/withdrawals${query ? `?${query}` : ""}`
   );
 };
+
+export const getFineFundSummary = () =>
+  apiRequest("/fines/withdrawals/fund-summary");
 
 export const getFineWithdrawal = (id) =>
   apiRequest(`/fines/withdrawals/${id}`);

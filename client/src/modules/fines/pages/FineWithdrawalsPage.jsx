@@ -29,6 +29,10 @@ export default function FineWithdrawalsPage({ user }) {
 
   const [showInitiationForm, setShowInitiationForm] = useState(false);
   const [executionWithdrawal, setExecutionWithdrawal] = useState(null);
+  const [confirmingDecision, setConfirmingDecision] = useState(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [executionPayload, setExecutionPayload] = useState(null);
+  const [viewingWithdrawal, setViewingWithdrawal] = useState(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -96,20 +100,18 @@ export default function FineWithdrawalsPage({ user }) {
   }
 
   async function handleDecision(withdrawal, decision) {
-    let rejectionReason;
+    setRejectionReason("");
+    setConfirmingDecision({ withdrawal, decision });
+  }
 
-    if (decision === "reject") {
-      rejectionReason = window.prompt("Enter the reason for rejecting this withdrawal:");
-
-      if (!rejectionReason?.trim()) return;
+  async function submitDecision() {
+    if (!confirmingDecision) return;
+    const { withdrawal, decision } = confirmingDecision;
+    const reason = rejectionReason.trim();
+    if (decision === "reject" && !reason) {
+      setError("Enter a reason for rejecting this withdrawal.");
+      return;
     }
-
-    const confirmed = window.confirm(
-      `Are you sure you want to ${decision} withdrawal ${withdrawal.withdrawal_number}?`
-    );
-
-    if (!confirmed) return;
-
     setSubmitting(true);
     setError("");
     setSuccess("");
@@ -117,7 +119,7 @@ export default function FineWithdrawalsPage({ user }) {
     try {
       await decideFineWithdrawal(withdrawal.id, {
         decision,
-        rejectionReason,
+        rejectionReason: decision === "reject" ? reason : undefined,
       });
 
       setSuccess(
@@ -128,6 +130,7 @@ export default function FineWithdrawalsPage({ user }) {
 
       setLoading(true);
       await loadData();
+      setConfirmingDecision(null);
     } catch (err) {
       setError(err.message || "Unable to process withdrawal decision.");
     } finally {
@@ -137,13 +140,11 @@ export default function FineWithdrawalsPage({ user }) {
 
   async function handleExecute(executionData) {
     if (!executionWithdrawal) return;
+    setExecutionPayload(executionData);
+  }
 
-    const confirmed = window.confirm(
-      `Confirm execution of withdrawal ${executionWithdrawal.withdrawal_number} for KES ${executionWithdrawal.amount}?`
-    );
-
-    if (!confirmed) return;
-
+  async function confirmExecute() {
+    if (!executionWithdrawal || !executionPayload) return;
     setSubmitting(true);
     setError("");
     setSuccess("");
@@ -151,10 +152,10 @@ export default function FineWithdrawalsPage({ user }) {
     try {
       await executeFineWithdrawal(
         executionWithdrawal.id,
-        executionData
+        executionPayload
       );
 
-      setExecutionWithdrawal(null);
+      setExecutionPayload(null);
       setSuccess("Withdrawal executed successfully.");
       setLoading(true);
       await loadData();
@@ -166,19 +167,7 @@ export default function FineWithdrawalsPage({ user }) {
   }
 
   function handleView(withdrawal) {
-    const details = [
-      `Withdrawal: ${withdrawal.withdrawal_number}`,
-      `Amount: ${withdrawal.currency} ${withdrawal.amount}`,
-      `Purpose: ${withdrawal.purpose}`,
-      `Status: ${withdrawal.status}`,
-      `Initiated by: ${withdrawal.initiated_by_name || "N/A"}`,
-      `Initiated at: ${withdrawal.initiated_at || "N/A"}`,
-      `Approved by: ${withdrawal.approved_by_name || "N/A"}`,
-      `Completed at: ${withdrawal.completed_at || "N/A"}`,
-      `Payment reference: ${withdrawal.payment_reference || "N/A"}`,
-    ];
-
-    window.alert(details.join("\n"));
+    setViewingWithdrawal(withdrawal);
   }
 
   if (!isTreasurer && !isChairperson) {
@@ -244,6 +233,66 @@ export default function FineWithdrawalsPage({ user }) {
         onReject={(withdrawal) => handleDecision(withdrawal, "reject")}
         onExecute={(withdrawal) => setExecutionWithdrawal(withdrawal)}
       />
+
+      {confirmingDecision && (
+        <div className="in-app-dialog-backdrop">
+          <section className="in-app-dialog" role="alertdialog" aria-modal="true" aria-labelledby="fine-decision-title">
+            <h2 id="fine-decision-title">{confirmingDecision.decision === "approve" ? "Approve withdrawal?" : "Reject withdrawal?"}</h2>
+            <p>
+              {confirmingDecision.withdrawal.withdrawal_number} · KES {Number(confirmingDecision.withdrawal.amount).toLocaleString("en-KE", { minimumFractionDigits: 2 })}
+            </p>
+            {confirmingDecision.decision === "reject" && (
+              <label>
+                Rejection reason
+                <textarea className="fine-textarea" value={rejectionReason} onChange={event => setRejectionReason(event.target.value)} maxLength={1000} required />
+              </label>
+            )}
+            {error && <p className="fine-alert fine-alert-error" role="alert">{error}</p>}
+            <div className="in-app-dialog-actions">
+              <button type="button" className="fine-button fine-button-secondary" onClick={() => setConfirmingDecision(null)} disabled={submitting}>Cancel</button>
+              <button type="button" className="fine-button fine-button-primary" onClick={submitDecision} disabled={submitting || (confirmingDecision.decision === "reject" && !rejectionReason.trim())}>
+                {submitting ? "Processing…" : confirmingDecision.decision === "approve" ? "Confirm approval" : "Confirm rejection"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {executionPayload && executionWithdrawal && (
+        <div className="in-app-dialog-backdrop">
+          <section className="in-app-dialog" role="alertdialog" aria-modal="true" aria-labelledby="fine-execution-title">
+            <h2 id="fine-execution-title">Confirm withdrawal execution</h2>
+            <p>Execute {executionWithdrawal.withdrawal_number} for KES {Number(executionWithdrawal.amount).toLocaleString("en-KE", { minimumFractionDigits: 2 })}?</p>
+            {error && <p className="fine-alert fine-alert-error" role="alert">{error}</p>}
+            <div className="in-app-dialog-actions">
+              <button type="button" className="fine-button fine-button-secondary" onClick={() => setExecutionPayload(null)} disabled={submitting}>Cancel</button>
+              <button type="button" className="fine-button fine-button-primary" onClick={confirmExecute} disabled={submitting}>{submitting ? "Executing…" : "Confirm execution"}</button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {viewingWithdrawal && (
+        <div className="in-app-dialog-backdrop">
+          <section className="in-app-dialog" role="dialog" aria-modal="true" aria-labelledby="fine-details-title">
+            <h2 id="fine-details-title">Withdrawal details</h2>
+            <dl className="in-app-dialog-details">
+              <dt>Withdrawal</dt><dd>{viewingWithdrawal.withdrawal_number}</dd>
+              <dt>Amount</dt><dd>{viewingWithdrawal.currency} {viewingWithdrawal.amount}</dd>
+              <dt>Purpose</dt><dd>{viewingWithdrawal.purpose}</dd>
+              <dt>Status</dt><dd>{viewingWithdrawal.status}</dd>
+              <dt>Initiated by</dt><dd>{viewingWithdrawal.initiated_by_name || "—"}</dd>
+              <dt>Initiated at</dt><dd>{viewingWithdrawal.initiated_at || "—"}</dd>
+              <dt>Approved by</dt><dd>{viewingWithdrawal.approved_by_name || "—"}</dd>
+              <dt>Completed at</dt><dd>{viewingWithdrawal.completed_at || "—"}</dd>
+              <dt>Payment reference</dt><dd>{viewingWithdrawal.payment_reference || "—"}</dd>
+            </dl>
+            <div className="in-app-dialog-actions">
+              <button type="button" className="fine-button fine-button-secondary" onClick={() => setViewingWithdrawal(null)}>Close</button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
