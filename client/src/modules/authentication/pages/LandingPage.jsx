@@ -5,43 +5,9 @@ import {
   CalendarDays,
   ChartNoAxesCombined,
   Check,
-  HandCoins,
-  HeartHandshake,
   Landmark,
   UsersRound,
 } from 'lucide-react'
-import '../styles/landing.css'
-
-const features = [
-  {
-    icon: HandCoins,
-    category: 'CONTRIBUTIONS',
-    title: 'Know where the money goes.',
-    text: 'Record welfare contributions, keep payment details together, and follow the group fund.',
-    tone: 'lime',
-  },
-  {
-    icon: HeartHandshake,
-    category: 'WELFARE SUPPORT',
-    title: 'Support members with care.',
-    text: 'Review welfare requests with a clear member, amount, purpose, and decision trail.',
-    tone: 'coral',
-  },
-  {
-    icon: UsersRound,
-    category: 'MEMBERSHIP',
-    title: 'Keep everyone connected.',
-    text: 'Manage member access and make group information easy for members to find.',
-    tone: 'blue',
-  },
-  {
-    icon: CalendarDays,
-    category: 'MEETINGS',
-    title: 'Bring plans to life.',
-    text: 'Keep meeting details, shared minutes, and group decisions in one place.',
-    tone: 'violet',
-  },
-]
 
 function Brand() {
   return (
@@ -132,7 +98,7 @@ export default function LandingPage({ onLogin, onRegister }) {
             <a className="landing-primary" href="#join" onClick={event => go(event, onRegister)}>
               Get started <ArrowRight size={17} />
             </a>
-            <a className="landing-secondary" href="#features">
+            <a className="landing-secondary" href="#how-it-works">
               Explore Pamoja <ArrowDown size={16} />
             </a>
           </div>
@@ -151,31 +117,6 @@ export default function LandingPage({ onLogin, onRegister }) {
         <span>MONEY WITH A CLEAR STORY</span><i />
         <span>PEOPLE AT THE CENTRE</span><i />
         <span>PLANS THAT STAY VISIBLE</span>
-      </section>
-
-      <section className="landing-feature-section" id="features">
-        <div className="landing-section-heading">
-          <div>
-            <span className="landing-eyebrow">MORE THAN A RECORD BOOK</span>
-            <h2>Make room for the work<br />that <em>brings you together.</em></h2>
-          </div>
-          <p>
-            From routine contributions to important group decisions, give
-            everyday work a clearer rhythm.
-          </p>
-        </div>
-        <div className="landing-feature-grid">
-          {features.map(({ icon: Icon, category, title, text, tone }, index) => (
-            <article className={`landing-feature landing-feature--${tone}`} key={category}>
-              <span className="landing-feature-number">0{index + 1}</span>
-              <span className="landing-feature-icon"><Icon size={22} strokeWidth={1.8} /></span>
-              <span className="landing-feature-category">{category}</span>
-              <h3>{title}</h3>
-              <p>{text}</p>
-              <span className="landing-feature-arrow" aria-hidden="true"><ArrowRight size={17} /></span>
-            </article>
-          ))}
-        </div>
       </section>
 
       <section className="landing-steps" id="how-it-works">

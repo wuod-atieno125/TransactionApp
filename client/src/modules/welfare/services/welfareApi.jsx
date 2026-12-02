@@ -18,7 +18,7 @@ export async function recordWelfareContribution(details) {
     method: 'POST',
     body: JSON.stringify(details),
   })
-  return result.entry
+  return result.reconciliationRequired ? result : result.entry
 }
 
 export async function getWelfareStatement(memberId) {
@@ -56,9 +56,10 @@ export async function decideWelfareWithdrawal(id, approved, reason) {
   return result.request
 }
 
-export async function executeWelfareWithdrawal(id) {
+export async function executeWelfareWithdrawal(id, paymentMethod) {
   const result = await apiRequest(`/welfare-contributions/withdrawals/${encodeURIComponent(id)}/execute`, {
     method: 'POST',
+    body: JSON.stringify({ paymentMethod }),
   })
   return result.request
 }

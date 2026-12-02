@@ -340,7 +340,6 @@ export default function TechnicalAdminPage({ user: currentUser }) {
         <div className="technical-admin-table-heading">
           <div>
             <h2 id="role-removal-requests-title">Official role-removal requests</h2>
-            <p>Review requests from chairpersons, secretaries, and treasurers who want to step down.</p>
           </div>
           <button
             type="button"
@@ -400,7 +399,6 @@ export default function TechnicalAdminPage({ user: currentUser }) {
         <div className="technical-admin-table-heading">
           <div>
             <h2 id="technical-admin-announcement-title">Announce an upcoming app update</h2>
-            <p>Send an in-app notification to all approved members, treasurers, the secretary, and the chairperson.</p>
           </div>
         </div>
         <form className="technical-admin-announcement-form" onSubmit={handleSendAnnouncement}>

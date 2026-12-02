@@ -421,10 +421,68 @@ async function updateRuleStatus({ ruleId, status, actorId }) {
   }
 }
 
+async function deleteRule({ ruleId, actorId }) {
+  const client = await getClient();
+
+  try {
+    await client.query("BEGIN");
+
+    const currentResult = await client.query(
+      `SELECT *
+       FROM fine_rules
+       WHERE id = $1
+       FOR UPDATE`,
+      [ruleId]
+    );
+    if (!currentResult.rows.length) {
+      fail("Fine rule not found.", 404);
+    }
+
+    const current = currentResult.rows[0];
+    const dependenciesResult = await client.query(
+      `SELECT
+         EXISTS (
+           SELECT 1 FROM fines WHERE fine_rule_id = $1
+         ) AS has_fines,
+         EXISTS (
+           SELECT 1 FROM fine_rules WHERE supersedes_rule_id = $1
+         ) AS has_later_versions`,
+      [ruleId]
+    );
+    const dependencies = dependenciesResult.rows[0];
+    if (dependencies.has_fines || dependencies.has_later_versions) {
+      const reason = dependencies.has_fines
+        ? "This rule is linked to issued fines"
+        : "This rule has later versions";
+      fail(`${reason} and cannot be deleted.`, 409);
+    }
+
+    await client.query("DELETE FROM fine_rules WHERE id = $1", [ruleId]);
+    await writeAudit(client, {
+      actorId,
+      action: "FINE_RULE_DELETED",
+      targetId: ruleId,
+      oldValues: current,
+    });
+
+    await client.query("COMMIT");
+    return current;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    if (error.code === "23503") {
+      fail("This rule is linked to existing records and cannot be deleted.", 409);
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   listRules,
   getRule,
   createRule,
   createRuleVersion,
   updateRuleStatus,
+  deleteRule,
 };

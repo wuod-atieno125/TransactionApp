@@ -51,8 +51,11 @@ export default function AccountPage({ user, onAccountUpdated, embedded = false }
   const isMember = user?.role === 'member'
   const isTreasurer = user?.role === 'treasurer'
   const isOfficial = ['chairperson', 'secretary', 'treasurer'].includes(user?.role)
-  const [paymentNumber, setPaymentNumber] = useState('')
-  const [paymentNumberInputActive, setPaymentNumberInputActive] = useState(false)
+  const [tillNumber, setTillNumber] = useState('')
+  const [savedTillNumber, setSavedTillNumber] = useState('')
+  const [paybillNumber, setPaybillNumber] = useState('')
+  const [savedPaybillNumber, setSavedPaybillNumber] = useState('')
+  const [legacyPaymentNumber, setLegacyPaymentNumber] = useState('')
   const [paymentLoading, setPaymentLoading] = useState(isTreasurer)
   const [paymentSaving, setPaymentSaving] = useState(false)
   const [paymentError, setPaymentError] = useState('')
@@ -98,10 +101,18 @@ export default function AccountPage({ user, onAccountUpdated, embedded = false }
     let active = true
     getPaymentDestination()
       .then(destination => {
-        if (active) setPaymentNumber(destination?.paymentNumber || '')
+        if (active) {
+          const currentTillNumber = destination?.tillNumber || ''
+          const currentPaybillNumber = destination?.paybillNumber || ''
+          setTillNumber(currentTillNumber)
+          setSavedTillNumber(currentTillNumber)
+          setPaybillNumber(currentPaybillNumber)
+          setSavedPaybillNumber(currentPaybillNumber)
+          setLegacyPaymentNumber(destination?.paymentNumber || '')
+        }
       })
       .catch(requestError => {
-        if (active) setPaymentError(requestError.message || 'Unable to load the group payment number.')
+        if (active) setPaymentError(requestError.message || 'Unable to load group payment details.')
       })
       .finally(() => {
         if (active) setPaymentLoading(false)
@@ -109,17 +120,27 @@ export default function AccountPage({ user, onAccountUpdated, embedded = false }
     return () => { active = false }
   }, [isTreasurer])
 
-  async function handlePaymentNumberSubmit(event) {
+  async function handlePaymentDestinationSubmit(event) {
     event.preventDefault()
     setPaymentError('')
     setPaymentSuccess('')
     setPaymentSaving(true)
     try {
-      const result = await savePaymentDestination(paymentNumber.trim())
-      setPaymentNumber(result.paymentDestination.paymentNumber)
-      setPaymentSuccess(result.message || 'Group payment number saved.')
+      const result = await savePaymentDestination({
+        tillNumber: tillNumber.trim(),
+        paybillNumber: paybillNumber.trim(),
+      })
+      const destination = result.paymentDestination
+      const savedTill = destination.tillNumber || ''
+      const savedPaybill = destination.paybillNumber || ''
+      setTillNumber(savedTill)
+      setSavedTillNumber(savedTill)
+      setPaybillNumber(savedPaybill)
+      setSavedPaybillNumber(savedPaybill)
+      setLegacyPaymentNumber(destination.paymentNumber || '')
+      setPaymentSuccess(result.message || 'Group payment details saved.')
     } catch (requestError) {
-      setPaymentError(requestError.message || 'Unable to save the group payment number.')
+      setPaymentError(requestError.message || 'Unable to save group payment details.')
     } finally {
       setPaymentSaving(false)
     }
@@ -299,6 +320,19 @@ export default function AccountPage({ user, onAccountUpdated, embedded = false }
   const hasPasswordChanges = Boolean(
     currentPassword || newPassword || confirmPassword,
   )
+  const normalizedTillNumber = tillNumber.replace(/[\s-]/g, '')
+  const normalizedPaybillNumber = paybillNumber.replace(/[\s-]/g, '')
+  const savedNormalizedTillNumber = savedTillNumber.replace(/[\s-]/g, '')
+  const savedNormalizedPaybillNumber = savedPaybillNumber.replace(/[\s-]/g, '')
+  const paymentNumbersValid = (
+    (!normalizedTillNumber || /^\d{5,20}$/.test(normalizedTillNumber)) &&
+    (!normalizedPaybillNumber || /^\d{5,20}$/.test(normalizedPaybillNumber)) &&
+    Boolean(normalizedTillNumber || normalizedPaybillNumber)
+  )
+  const paymentNumbersChanged = (
+    normalizedTillNumber !== savedNormalizedTillNumber ||
+    normalizedPaybillNumber !== savedNormalizedPaybillNumber
+  )
 
   return (
     <>
@@ -306,7 +340,6 @@ export default function AccountPage({ user, onAccountUpdated, embedded = false }
         <PageHeader
           eyebrow="PERSONAL"
           title="Account settings"
-          description="Update your name, username, and contact details."
         />
       )}
 
@@ -314,7 +347,6 @@ export default function AccountPage({ user, onAccountUpdated, embedded = false }
         <div className="account-card-heading">
           <div>
             <h2>Profile information</h2>
-            <p>Your changes are saved to your pamoja account.</p>
           </div>
           {account?.role && (
             <span className="account-role-badge">{account.role}</span>
@@ -414,33 +446,50 @@ export default function AccountPage({ user, onAccountUpdated, embedded = false }
         <section className="content-card account-card">
           <div className="account-card-heading">
             <div>
-              <h2>Group contribution payment number</h2>
-              <p>Members will see this number on their dashboard when making contributions.</p>
+              <h2>Group Till and Paybill numbers</h2>
             </div>
           </div>
           {paymentError && <p className="app-error" role="alert">{paymentError}</p>}
           {paymentSuccess && <p className="account-success" role="status">{paymentSuccess}</p>}
-          {paymentLoading ? <p className="empty-state" aria-live="polite">Loading payment number…</p> : (
-            <form className="account-form" onSubmit={handlePaymentNumberSubmit}>
-              <label htmlFor="group-payment-number">
-                Paybill, Till, or payment number
+          {paymentLoading ? <p className="empty-state" aria-live="polite">Loading payment details…</p> : (
+            <form className="account-form" onSubmit={handlePaymentDestinationSubmit}>
+              {legacyPaymentNumber && !savedTillNumber && !savedPaybillNumber && (
+                <p className="password-change-hint">
+                  Previously saved transaction account: <strong>{legacyPaymentNumber}</strong>.
+                  It remains unchanged; enter it under the correct channel if it is a Till or Paybill number.
+                </p>
+              )}
+              <label htmlFor="group-till-number">
+                Till number
                 <input
-                  id="group-payment-number"
-                  name="paymentNumber"
+                  id="group-till-number"
+                  name="tillNumber"
                   type="text"
                   inputMode="numeric"
                   autoComplete="off"
-                  value={paymentNumber}
-                  onChange={event => setPaymentNumber(event.target.value)}
-                  onFocus={() => setPaymentNumberInputActive(true)}
+                  value={tillNumber}
+                  onChange={event => setTillNumber(event.target.value)}
                   placeholder="Enter 5 to 20 digits"
                   maxLength={24}
-                  required
                 />
               </label>
-              <p className="password-change-hint">Enter digits only. Spaces and hyphens are removed when saved.</p>
-              <button className="primary-button" type="submit" disabled={paymentSaving || !paymentNumberInputActive || paymentNumber.replace(/[\s-]/g, '').length < 5}>
-                {paymentSaving ? 'Saving…' : 'Save payment number'}
+              <label htmlFor="group-paybill-number">
+                Paybill number
+                <input
+                  id="group-paybill-number"
+                  name="paybillNumber"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={paybillNumber}
+                  onChange={event => setPaybillNumber(event.target.value)}
+                  placeholder="Enter 5 to 20 digits"
+                  maxLength={24}
+                />
+              </label>
+              <p className="password-change-hint">Enter at least one number, using 5 to 20 digits. Spaces and hyphens are removed when saved.</p>
+              <button className="primary-button" type="submit" disabled={paymentSaving || paymentLoading || !paymentNumbersChanged || !paymentNumbersValid}>
+                {paymentSaving ? 'Saving…' : 'Save payment details'}
               </button>
             </form>
           )}

@@ -11,13 +11,18 @@ export default function TransactionTable({
 }) {
   const [now, setNow] = useState(() => Date.now())
   const showAction = canReverse || canRequestReversal || rows.some(row => row.can_request_reversal)
+  const formatPaymentMethod = value => value === 'cash'
+    ? 'Cash'
+    : value === 'mpesa'
+      ? 'M-Pesa'
+      : '—'
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
   }, [])
 
-  return <div className="table-wrap"><table><thead><tr><th>MEMBER</th><th>M-PESA CODE</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th>{showAction && <th>ACTION</th>}</tr></thead><tbody>
+  return <div className="table-wrap transaction-table-wrap"><table className="transaction-table"><thead><tr><th>MEMBER</th><th>M-PESA CODE</th><th>PAYMENT METHOD</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th>{showAction && <th>ACTION</th>}</tr></thead><tbody>
     {rows.map(row => {
       const name = row.entered_member_name || row.name || 'Unknown member'
       const reference = row.mpesa_reference || row.reference || '—'
@@ -68,6 +73,7 @@ export default function TransactionTable({
         <tr key={row.id || reference}>
           <td><span className="person-cell"><Avatar name={name}/>{name}</span></td>
           <td><code>{reference}</code></td>
+          <td>{formatPaymentMethod(row.payment_method)}</td>
           <td>{date}</td>
           <td className="amount">{formatCurrency(row.amount)}</td>
           <td>
@@ -98,7 +104,7 @@ export default function TransactionTable({
                         : 'Request reversal'
                     : reversalExpired ? 'Reversal disabled' : 'Request approval'}
                 </button>
-              ) : row.status === 'active' && canReverse && !requestPending ? (
+              ) : row.status === 'active' && canReverse && !requestPending && !reversalExpired ? (
                 <span className="transaction-action-muted">Waiting for member request</span>
               ) : (
                 <span className="transaction-action-muted">

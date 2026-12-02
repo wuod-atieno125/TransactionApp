@@ -19,5 +19,6 @@ router.get(
 router.post("/", requireRole("chairperson"), controller.createRule);
 router.post("/:id/versions", requireRole("chairperson"), controller.createRuleVersion);
 router.patch("/:id/status", requireRole("chairperson"), controller.updateRuleStatus);
+router.delete("/:id", requireRole("chairperson"), controller.deleteRule);
 
 module.exports = router;

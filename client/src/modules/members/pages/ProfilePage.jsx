@@ -94,7 +94,6 @@ export default function ProfilePage({ embedded = false }) {
   ) : (
     <FeaturePage
       title="My account"
-      description="Review the account currently signed in to GCMS."
     >
       {content}
     </FeaturePage>

@@ -26,7 +26,9 @@ export async function createTransaction(details) {
     body: JSON.stringify(details),
   })
 
-  return result.transaction || result.entry
+  return result.reconciliationRequired
+    ? result
+    : result.transaction || result.entry
 }
 
 export async function reverseTransaction(id, reason) {

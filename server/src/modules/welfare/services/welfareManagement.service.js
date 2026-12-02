@@ -24,6 +24,16 @@ function requireText(value, field, maxLength) {
   return value.trim();
 }
 
+function normalizePaymentMethod(value) {
+  const paymentMethod = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (!["cash", "mpesa"].includes(paymentMethod)) {
+    const error = new Error("Select Cash or M-Pesa as the payment method.");
+    error.statusCode = 400;
+    throw error;
+  }
+  return paymentMethod;
+}
+
 async function getRequirementHistory() {
   const result = await query(
     `SELECT r.*, u.full_name AS set_by_name
@@ -38,14 +48,17 @@ async function listContributions({ role, userId, limit = 50, offset = 0 }) {
   const result = await query(
     `    SELECT COALESCE(l.source_transaction_id, legacy_reversal.source_transaction_id, l.id) AS id,
            l.member_user_id,
+           COALESCE(t.payment_origin, 'manual') AS payment_origin,
            u.full_name AS entered_member_name,
            l.amount,
            COALESCE(t.paid_at, l.created_at) AS paid_at,
            l.source_payment_reference AS mpesa_reference,
+           l.payment_method,
            COALESCE(t.status, 'active') AS status,
            reversal_request.status AS reversal_request_status,
            reversal_request.requester_role AS reversal_requester_role,
-           COALESCE(t.created_at, l.created_at) >= NOW() - INTERVAL '12 hours' AS reversal_allowed,
+           COALESCE(t.payment_origin, 'manual') = 'manual'
+             AND COALESCE(t.created_at, l.created_at) >= NOW() - INTERVAL '12 hours' AS reversal_allowed,
            l.balance_before,
            l.balance_after,
            l.description AS notes,
@@ -127,12 +140,13 @@ async function setRequirement({ amount, reason, userId }) {
   }
 }
 
-async function recordContribution({ memberUserId, amount, description, mpesaReference, userId }) {
+async function recordContribution({ memberUserId, amount, description, mpesaReference, paymentMethod, userId }) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(memberUserId || "")) {
     const error = new Error("Member user ID must be a valid UUID.");
     error.statusCode = 400;
     throw error;
   }
+  const normalizedPaymentMethod = normalizePaymentMethod(paymentMethod);
   if (
     mpesaReference !== undefined &&
     mpesaReference !== null &&
@@ -146,6 +160,11 @@ async function recordContribution({ memberUserId, amount, description, mpesaRefe
   const paymentReference = typeof mpesaReference === "string"
     ? mpesaReference.trim() || null
     : null;
+  if (normalizedPaymentMethod === "mpesa" && !paymentReference) {
+    const error = new Error("M-Pesa code is required for an M-Pesa contribution.");
+    error.statusCode = 400;
+    throw error;
+  }
   const client = await getClient();
 
   try {
@@ -182,9 +201,9 @@ async function recordContribution({ memberUserId, amount, description, mpesaRefe
       `INSERT INTO welfare_transactions (
          member_user_id, entered_member_name, amount, paid_at,
          mpesa_reference, normalized_mpesa_reference, status,
-         notes, created_by, updated_by
+         notes, payment_method, created_by, updated_by
        )
-       VALUES ($1, $2, $3, NOW(), $4, $5, 'active', $6, $7, $7)
+       VALUES ($1, $2, $3, NOW(), $4, $5, 'active', $6, $7, $8, $8)
        RETURNING id`,
       [
         memberUserId,
@@ -193,9 +212,32 @@ async function recordContribution({ memberUserId, amount, description, mpesaRefe
         paymentReference,
         paymentReference?.toUpperCase() || null,
         description || null,
+        normalizedPaymentMethod,
         userId,
       ]
     );
+    if (!transaction.rowCount) {
+      const exception = paymentReference
+        ? await client.query(
+          `SELECT id, exception_type
+           FROM payment_reconciliation_exceptions
+           WHERE fund_type = 'welfare'
+             AND normalized_mpesa_reference =
+                 UPPER(REGEXP_REPLACE($1, '[^[:alnum:]]', '', 'g'))
+             AND status = 'open'
+             AND details -> 'attempted' ->> 'created_by' = $2
+           ORDER BY created_at DESC
+           LIMIT 1`,
+          [paymentReference, userId]
+        )
+        : { rows: [] };
+      await client.query("COMMIT");
+      return {
+        reconciliationRequired: true,
+        exceptionId: exception.rows[0]?.id || null,
+        exceptionType: exception.rows[0]?.exception_type || "unmatched_till",
+      };
+    }
     const balance = await client.query(
       `SELECT COALESCE(SUM(
          CASE WHEN entry_type = 'deposit' THEN amount ELSE -amount END
@@ -208,10 +250,10 @@ async function recordContribution({ memberUserId, amount, description, mpesaRefe
     const entry = await client.query(
       `INSERT INTO welfare_ledger_entries
        (member_user_id, entry_type, amount, balance_before, balance_after,
-        recorded_by, description, source_payment_reference, source_transaction_id)
-       VALUES ($1, 'deposit', $2, $3, $4, $5, $6, $7, $8)
+        recorded_by, description, source_payment_reference, source_transaction_id, payment_method)
+       VALUES ($1, 'deposit', $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING *`,
-      [memberUserId, normalizedAmount, before.toFixed(2), after, userId, description || null, paymentReference, transaction.rows[0].id]
+      [memberUserId, normalizedAmount, before.toFixed(2), after, userId, description || null, paymentReference, transaction.rows[0].id, normalizedPaymentMethod]
     );
     await client.query(
       `INSERT INTO notifications (recipient_user_id, event_type, title, message)
@@ -440,7 +482,8 @@ async function decideWithdrawal({ requestId, approved, reason, userId }) {
   }
 }
 
-async function executeWithdrawal({ requestId, userId }) {
+async function executeWithdrawal({ requestId, paymentMethod, userId }) {
+  const normalizedPaymentMethod = normalizePaymentMethod(paymentMethod);
   const client = await getClient();
   try {
     await client.query("BEGIN");
@@ -546,20 +589,21 @@ async function executeWithdrawal({ requestId, userId }) {
       await client.query(
         `INSERT INTO welfare_ledger_entries
          (member_user_id, entry_type, amount, balance_before, balance_after,
-          welfare_withdrawal_request_id, recorded_by, description)
-         VALUES ($1, 'deduction', $2, $3, $4, $5, $6, $7)`,
+          welfare_withdrawal_request_id, recorded_by, description, payment_method)
+         VALUES ($1, 'deduction', $2, $3, $4, $5, $6, $7, $8)`,
         [member.id, formatCents(amountCents), formatCents(member.balanceCents), formatCents(afterCents),
          requestId, userId, affectedMemberId
            ? "Welfare withdrawal deduction for the affected member"
-           : "Proportional collective welfare withdrawal deduction"]
+           : "Proportional collective welfare withdrawal deduction",
+         normalizedPaymentMethod]
       );
     }
     await client.query(
       `INSERT INTO welfare_ledger_entries
-       (entry_type, amount, balance_before, balance_after, welfare_withdrawal_request_id, recorded_by, description)
-       VALUES ('withdrawal', $1, $2, $3, $4, $5, $6)`,
+       (entry_type, amount, balance_before, balance_after, welfare_withdrawal_request_id, recorded_by, description, payment_method)
+       VALUES ('withdrawal', $1, $2, $3, $4, $5, $6, $7)`,
       [formatCents(requestedCents), formatCents(totalCents), formatCents(totalCents - requestedCents),
-       requestId, userId, request.rows[0].purpose]
+       requestId, userId, request.rows[0].purpose, normalizedPaymentMethod]
     );
     const updated = await client.query(
       `UPDATE welfare_withdrawal_requests

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import AppLayout from '../shared/layouts/AppLayout.jsx'
 import LoginPage from '../modules/authentication/pages/LoginPage.jsx'
 import ForgotPasswordPage from '../modules/authentication/pages/ForgotPasswordPage.jsx'
@@ -11,8 +11,7 @@ import {
   logout,
 } from '../modules/authentication/services/authService.js'
 import '../shared/styles/App.css'
-import '../shared/styles/app-theme.css'
-import '../shared/styles/redesign.css'
+import '../shared/styles/lightblue-lime.css'
 import RegisterPage from '../modules/authentication/pages/RegisterPage.jsx'
 import LandingPage from '../modules/authentication/pages/LandingPage.jsx'
 import SessionTimeout from '../shared/components/SessionTimeout.jsx'
@@ -22,13 +21,6 @@ import { defaultPage, defaultPageFor } from './navigation/index.js'
 
 export default function App() {
   const [user, setUser] = useState(null)
-  const [theme, setTheme] = useState(() => {
-    try {
-      return window.localStorage.getItem('gather-theme') === 'light' ? 'light' : 'dark'
-    } catch {
-      return 'dark'
-    }
-  })
   const [page, setPage] = useState(defaultPage)
   const [checkingSession, setCheckingSession] = useState(true)
   const [appError, setAppError] = useState('')
@@ -114,15 +106,6 @@ export default function App() {
       recoveryEmail: account.recoveryEmail,
       profilePictureUpdatedAt: account.profilePictureUpdatedAt,
     }))
-  }
-
-  function handleThemeChange(nextTheme) {
-    setTheme(nextTheme)
-    try {
-      window.localStorage.setItem('gather-theme', nextTheme)
-    } catch {
-      // Keep the current session toggle working when storage is unavailable.
-    }
   }
 
   function showLogin() {
@@ -223,19 +206,19 @@ if (authPage === 'set-new-password') {
 
   const permittedPages = {
     member: [
-      'dashboard', 'welfareContributions', 'members', 'groupRules',
+      'dashboard', 'welfareContributions', 'shares', 'emergencyContributions', 'members', 'groupRules',
       'meetings', 'minutes', 'notifications', 'settings','fines',
     ],
     treasurer: [
-      'dashboard', 'welfareContributions', 'members', 'reports', 'groupRules',
+      'dashboard', 'welfareContributions', 'shares', 'emergencyContributions', 'members', 'reports', 'groupRules',
       'meetings', 'minutes', 'notifications', 'settings','fines',
     ],
     chairperson: [
-      'dashboard', 'welfareContributions', 'members', 'approvals', 'reports',
+      'dashboard', 'welfareContributions', 'shares', 'emergencyContributions', 'members', 'approvals', 'reports',
       'groupRules', 'meetings', 'minutes', 'notifications', 'settings','fines',
     ],
     secretary: [
-      'dashboard', 'welfareContributions', 'members', 'groupRules', 'meetings', 'minutes',
+      'dashboard', 'welfareContributions', 'shares', 'emergencyContributions', 'members', 'groupRules', 'meetings', 'minutes',
       'fines',
       'notifications', 'settings',
     ],
@@ -255,8 +238,6 @@ if (authPage === 'set-new-password') {
     <AppLayout
       page={safePage}
       user={user}
-      theme={theme}
-      onThemeChange={handleThemeChange}
       onNavigate={setPage}
       onLogout={handleLogout}
       loggingOut={loggingOut}
@@ -266,11 +247,13 @@ if (authPage === 'set-new-password') {
           {appError}
         </p>
       )}
-      <Page
-        user={user}
-        onNavigate={setPage}
-        onAccountUpdated={handleAccountUpdated}
-      />
+      <Suspense fallback={<section className="content-card" aria-live="polite"><p>Loading page…</p></section>}>
+        <Page
+          user={user}
+          onNavigate={setPage}
+          onAccountUpdated={handleAccountUpdated}
+        />
+      </Suspense>
       <SessionTimeout
         userId={user.id}
         expiresAt={user.sessionExpiresAt}

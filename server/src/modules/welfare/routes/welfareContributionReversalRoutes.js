@@ -1,44 +1,9 @@
 const express = require("express");
 const { query, pool } = require("../../../config/database");
 const { requireAuth, requireRole } = require("../../../shared/middleware/auth");
-
+const { getPagination } = require("./pagination");
 
 const router = express.Router();
-function getPagination(queryParams) {
-  const parseIntegerParam = (value) => {
-    if (value === undefined || value === "") {
-      return null;
-    }
-
-    if (
-      typeof value !== "string" ||
-      !/^\d+$/.test(value)
-    ) {
-      return NaN;
-    }
-
-    const parsed = Number(value);
-
-    return Number.isSafeInteger(parsed) ? parsed : NaN;
-  };
-
-  const parsedLimit = parseIntegerParam(queryParams.limit);
-  const parsedOffset = parseIntegerParam(queryParams.offset);
-
-  if (
-    Number.isNaN(parsedLimit) ||
-    Number.isNaN(parsedOffset) ||
-    (parsedLimit !== null && parsedLimit < 1) ||
-    (parsedOffset !== null && parsedOffset < 0)
-  ) {
-    return { error: "Invalid pagination parameters." };
-  }
-
-  return {
-    limit: parsedLimit === null ? 50 : Math.min(parsedLimit, 100),
-    offset: parsedOffset === null ? 0 : parsedOffset,
-  };
-}
 async function reverseTransaction(client, {
   transaction,
   actorUserId,
@@ -53,6 +18,7 @@ async function reverseTransaction(client, {
          updated_at = NOW()
      WHERE id = $2
        AND status = 'active'
+       AND COALESCE(payment_origin, 'manual') = 'manual'
      RETURNING *`,
     [actorUserId, transaction.id]
   );
@@ -187,11 +153,13 @@ router.patch(
       const contributorRequestRole = ["member", "chairperson", "secretary"].includes(role);
       const existingResult = await client.query(
         `SELECT *,
-                created_at >= NOW() - INTERVAL '12 hours'
+                COALESCE(payment_origin, 'manual') = 'manual'
+                  AND created_at >= NOW() - INTERVAL '12 hours'
                   AS reversal_allowed
          FROM transactions
          WHERE id = $1
            AND status = 'active'
+           AND COALESCE(payment_origin, 'manual') = 'manual'
            AND (NOT $2::boolean OR member_user_id = $3)
          FOR UPDATE`,
         [id, contributorRequestRole, req.session.user.id]
@@ -401,12 +369,14 @@ router.get(
            t.amount,
            t.mpesa_reference,
            t.paid_at,
-           t.created_at >= NOW() - INTERVAL '12 hours' AS reversal_allowed
+           COALESCE(t.payment_origin, 'manual') = 'manual'
+             AND t.created_at >= NOW() - INTERVAL '12 hours' AS reversal_allowed
          FROM transaction_reversal_requests request
          JOIN users requester ON requester.id = request.requested_by
          JOIN transactions t ON t.id = request.transaction_id
          WHERE request.status = $1
            AND t.status = 'active'
+           AND COALESCE(t.payment_origin, 'manual') = 'manual'
          ORDER BY request.created_at ASC`
         ,
        [requestStatus]
@@ -469,13 +439,15 @@ router.patch(
                 request.treasurer_reviewed_by,
                 request.transaction_id,
                 t.*,
-                t.created_at >= NOW() - INTERVAL '12 hours' AS reversal_allowed
+                COALESCE(t.payment_origin, 'manual') = 'manual'
+                  AND t.created_at >= NOW() - INTERVAL '12 hours' AS reversal_allowed
          FROM transaction_reversal_requests request
          JOIN users requester ON requester.id = request.requested_by
          JOIN transactions t ON t.id = request.transaction_id
          WHERE request.id = $1
            AND request.status = $2
            AND t.status = 'active'
+           AND COALESCE(t.payment_origin, 'manual') = 'manual'
          FOR UPDATE OF request, t`,
         [id, expectedStatus]
       );

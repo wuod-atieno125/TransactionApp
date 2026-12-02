@@ -98,7 +98,6 @@ export default function MembersPage({ user }) {
       <PageHeader
         eyebrow="YOUR COMMUNITY"
         title="Members"
-        description="Registered and approved members in your group."
       />
       <section className="content-card">
         <div className="toolbar">

@@ -27,6 +27,10 @@ function getMeetingDate(meeting) {
   )
 }
 
+function getMeetingNotes(meeting) {
+  return meeting?.description ?? meeting?.notes ?? meeting?.agenda ?? ''
+}
+
 function toLocalDateTime(value) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
@@ -77,7 +81,7 @@ export default function MeetingsPage({ user }) {
         setMeeting(item)
         setTitle(item?.title ?? '')
         setMeetingAt(getMeetingDate(item) ? toLocalDateTime(getMeetingDate(item)) : '')
-        setNotes(item?.description ?? item?.notes ?? item?.agenda ?? '')
+        setNotes(getMeetingNotes(item))
       })
       .catch(err => {
         if (active) setError(err.message || 'Could not load the next meeting.')
@@ -184,6 +188,17 @@ export default function MeetingsPage({ user }) {
 
   const displayDate = getMeetingDate(meeting)
   const hasSavedMeeting = Boolean(meeting?.id)
+  const savedMeetingAt = getMeetingDate(meeting)
+    ? toLocalDateTime(getMeetingDate(meeting))
+    : ''
+  const hasMeetingDateChanged = Boolean(
+    hasSavedMeeting && meetingAt && meetingAt !== savedMeetingAt,
+  )
+  const hasMeetingChanges = hasSavedMeeting
+    ? title.trim() !== String(meeting?.title ?? '').trim() ||
+      meetingAt !== savedMeetingAt ||
+      notes.trim() !== String(getMeetingNotes(meeting)).trim()
+    : Boolean(title.trim() && meetingAt)
   const description = meeting?.description ?? meeting?.notes ?? meeting?.agenda
   const meetingDetails = (
     <section className="feature-card meeting-details">
@@ -222,7 +237,6 @@ export default function MeetingsPage({ user }) {
   return (
     <FeaturePage
       title="Meetings"
-      description="View the next group meeting and its details."
     >
       {error && <div className="feature-error" role="alert">{error}</div>}
       {success && <div className="feature-success" role="status">{success}</div>}
@@ -308,7 +322,7 @@ export default function MeetingsPage({ user }) {
                     type="button"
                     aria-label="Save meeting date and time"
                     onClick={handleSaveMeetingDateTime}
-                    disabled={saving || deleting || !meetingAt}
+                    disabled={saving || deleting || !hasMeetingDateChanged}
                   >
                     <Save size={16} aria-hidden="true" />
                     {saving ? 'Saving…' : 'Save'}
@@ -331,7 +345,7 @@ export default function MeetingsPage({ user }) {
               <button
                 className="feature-button feature-button--primary"
                 type="submit"
-                disabled={saving || deleting}
+                disabled={saving || deleting || !hasMeetingChanges}
               >
                 {saving ? 'Saving…' : 'Save next meeting'}
               </button>

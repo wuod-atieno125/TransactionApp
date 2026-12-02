@@ -10,6 +10,7 @@ function FineRulesTable({
   onCreateVersion,
   onActivate,
   onUpdateStatus,
+  onDelete,
 }) {
   const canManage = role?.toLowerCase() === "chairperson";
 
@@ -109,6 +110,16 @@ function FineRulesTable({
                           </button>
                         )}
                       </>
+                    )}
+
+                    {canManage && onDelete && (
+                      <button
+                        type="button"
+                        className="fine-button fine-button-danger"
+                        onClick={() => onDelete(rule)}
+                      >
+                        Delete
+                      </button>
                     )}
                   </div>
                 </td>

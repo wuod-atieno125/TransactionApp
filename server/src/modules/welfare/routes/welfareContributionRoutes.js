@@ -1,45 +1,9 @@
 const express = require("express");
 const { query, pool } = require("../../../config/database");
 const { requireAuth, requireRole } = require("../../../shared/middleware/auth");
-
+const { getPagination } = require("./pagination");
 
 const router = express.Router();
-
-function getPagination(queryParams) {
-  const parseIntegerParam = (value) => {
-    if (value === undefined || value === "") {
-      return null;
-    }
-
-    if (
-      typeof value !== "string" ||
-      !/^\d+$/.test(value)
-    ) {
-      return NaN;
-    }
-
-    const parsed = Number(value);
-
-    return Number.isSafeInteger(parsed) ? parsed : NaN;
-  };
-
-  const parsedLimit = parseIntegerParam(queryParams.limit);
-  const parsedOffset = parseIntegerParam(queryParams.offset);
-
-  if (
-    Number.isNaN(parsedLimit) ||
-    Number.isNaN(parsedOffset) ||
-    (parsedLimit !== null && parsedLimit < 1) ||
-    (parsedOffset !== null && parsedOffset < 0)
-  ) {
-    return { error: "Invalid pagination parameters." };
-  }
-
-  return {
-    limit: parsedLimit === null ? 50 : Math.min(parsedLimit, 100),
-    offset: parsedOffset === null ? 0 : parsedOffset,
-  };
-}
 // GET /api/transactions
 
 router.get(
@@ -59,63 +23,39 @@ router.get(
 
       const { limit, offset } = pagination;
 
-      const role = String(req.session.user.role || "").toLowerCase();
-
-      let result;
-
-      if (role === "member" || role === "secretary") {
-        result = await query(
-          `SELECT transactions.id, transactions.member_user_id,
-                  transactions.entered_member_name, transactions.amount,
-                  transactions.paid_at, transactions.mpesa_reference,
-                  transactions.status, transactions.notes,
-                  transactions.created_at, transactions.updated_at,
-                  reversal_request.status AS reversal_request_status,
-                  reversal_request.reviewed_at AS reversal_reviewed_at,
-                  transactions.created_at >= NOW() - INTERVAL '12 hours'
-                    AS reversal_allowed
-           FROM transactions
-           LEFT JOIN LATERAL (
-             SELECT status, reviewed_at
-             FROM transaction_reversal_requests
-             WHERE transaction_id = transactions.id
-             ORDER BY created_at DESC
-             LIMIT 1
-           ) reversal_request ON TRUE
-           WHERE transactions.member_user_id = $1
-             AND (
-               transactions.status = 'active'
-               OR reversal_request.status = 'approved'
-             )
-           ORDER BY transactions.paid_at DESC
-           LIMIT $2 OFFSET $3`,
-          [req.session.user.id, limit, offset]
-        );
-      } else {
-        result = await query(
-          `SELECT transactions.id, transactions.member_user_id,
-                  transactions.entered_member_name, transactions.amount,
-                  transactions.paid_at, transactions.mpesa_reference,
-                  transactions.status, transactions.notes,
-                  transactions.created_at, transactions.updated_at,
-                  reversal_request.status AS reversal_request_status,
-                  reversal_request.reviewed_at AS reversal_reviewed_at,
-                  transactions.created_at >= NOW() - INTERVAL '12 hours'
-                    AS reversal_allowed
-           FROM transactions
-           LEFT JOIN LATERAL (
-             SELECT status, reviewed_at
-             FROM transaction_reversal_requests
-             WHERE transaction_id = transactions.id
-             ORDER BY created_at DESC
-             LIMIT 1
-           ) reversal_request ON TRUE
-           WHERE transactions.status IN ('active', 'reversed')
-           ORDER BY transactions.paid_at DESC
-           LIMIT $1 OFFSET $2`,
-          [limit, offset]
-        );
-      }
+      const ownTransactionsOnly = ["member", "secretary"].includes(
+        String(req.session.user.role || "").toLowerCase()
+      );
+      const result = await query(
+        `SELECT transactions.id, transactions.member_user_id,
+                transactions.entered_member_name, transactions.amount,
+                transactions.paid_at, transactions.mpesa_reference,
+                transactions.payment_method, transactions.payment_origin,
+                transactions.status, transactions.notes,
+                transactions.created_at, transactions.updated_at,
+                reversal_request.status AS reversal_request_status,
+                reversal_request.reviewed_at AS reversal_reviewed_at,
+                COALESCE(transactions.payment_origin, 'manual') = 'manual'
+                  AND transactions.created_at >= NOW() - INTERVAL '12 hours'
+                  AS reversal_allowed
+         FROM transactions
+         LEFT JOIN LATERAL (
+           SELECT status, reviewed_at
+           FROM transaction_reversal_requests
+           WHERE transaction_id = transactions.id
+           ORDER BY created_at DESC
+           LIMIT 1
+         ) reversal_request ON TRUE
+         WHERE ($1::boolean = FALSE OR transactions.member_user_id = $2::uuid)
+           AND (
+             transactions.status = 'active'
+             OR ($1::boolean AND reversal_request.status = 'approved')
+             OR (NOT $1::boolean AND transactions.status = 'reversed')
+           )
+         ORDER BY transactions.paid_at DESC
+         LIMIT $3 OFFSET $4`,
+        [ownTransactionsOnly, req.session.user.id, limit, offset]
+      );
 
       return res.status(200).json({
         success: true,
@@ -144,8 +84,24 @@ router.post(
       amount,
       paidAt,
       mpesaReference,
+      paymentMethod,
       notes,
     } = req.body;
+    const normalizedPaymentMethod = typeof paymentMethod === "string"
+      ? paymentMethod.trim().toLowerCase()
+      : "";
+    if (!["cash", "mpesa"].includes(normalizedPaymentMethod)) {
+      return res.status(400).json({
+        success: false,
+        message: "Select Cash or M-Pesa as the payment method.",
+      });
+    }
+    if (normalizedPaymentMethod === "mpesa" && (!mpesaReference || !String(mpesaReference).trim())) {
+      return res.status(400).json({
+        success: false,
+        message: "M-Pesa reference is required for an M-Pesa contribution.",
+      });
+    }
 
     const name =
     typeof enteredMemberName === "string"
@@ -276,12 +232,13 @@ router.post(
          normalized_mpesa_reference,
          status,
          notes,
+         payment_method,
          created_by,
          updated_by
        )
        VALUES (
          $1, $2, $3, COALESCE($4::timestamptz, NOW()),
-         $5, $6, 'active', $7, $8, $8
+           $5, $6, 'active', $7, $8, $9, $9
        )
        RETURNING
          id,
@@ -292,6 +249,7 @@ router.post(
          mpesa_reference,
          status,
          notes,
+         payment_method,
          created_by,
          created_at`,
         [
@@ -304,11 +262,36 @@ router.post(
           typeof notes === "string" && notes.trim()
             ? notes.trim()
             : null,
+          normalizedPaymentMethod,
           req.session.user.id,
         ]
       );
 
       const transaction = result.rows[0];
+      if (!transaction) {
+        const exception = reference
+          ? await client.query(
+            `SELECT id, exception_type
+             FROM payment_reconciliation_exceptions
+             WHERE fund_type = 'welfare'
+               AND normalized_mpesa_reference =
+                   UPPER(REGEXP_REPLACE($1, '[^[:alnum:]]', '', 'g'))
+               AND status = 'open'
+               AND details -> 'attempted' ->> 'created_by' = $2
+             ORDER BY created_at DESC
+             LIMIT 1`,
+            [reference, req.session.user.id]
+          )
+          : { rows: [] };
+        await client.query("COMMIT");
+        return res.status(202).json({
+          success: true,
+          reconciliationRequired: true,
+          exceptionId: exception.rows[0]?.id || null,
+          exceptionType: exception.rows[0]?.exception_type || "unmatched_till",
+          message: "The Till entry was not posted and is waiting in the reconciliation queue.",
+        });
+      }
 
       // Insert the audit log using the actual audit_logs schema.
       await client.query(
@@ -514,6 +497,7 @@ router.patch(
         `SELECT *
          FROM transactions
          WHERE id = $1 AND status = 'active'
+           AND COALESCE(payment_origin, 'manual') = 'manual'
          FOR UPDATE`,
         [id]
       );
@@ -582,6 +566,30 @@ router.patch(
       );
 
       const updatedTransaction = updatedResult.rows[0];
+      if (!updatedTransaction) {
+        const exception = reference
+          ? await client.query(
+            `SELECT id, exception_type
+             FROM payment_reconciliation_exceptions
+             WHERE fund_type = 'welfare'
+               AND normalized_mpesa_reference =
+                   UPPER(REGEXP_REPLACE($1, '[^[:alnum:]]', '', 'g'))
+               AND details -> 'attempted' ->> 'id' = $2
+               AND status = 'open'
+             ORDER BY created_at DESC
+             LIMIT 1`,
+            [reference, id]
+          )
+          : { rows: [] };
+        await client.query("COMMIT");
+        return res.status(202).json({
+          success: true,
+          reconciliationRequired: true,
+          exceptionId: exception.rows[0]?.id || null,
+          exceptionType: exception.rows[0]?.exception_type || "duplicate_mpesa_reference",
+          message: "The updated Till reference was not applied and is waiting in the reconciliation queue.",
+        });
+      }
 
       await client.query(
         `INSERT INTO audit_logs (

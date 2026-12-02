@@ -8,6 +8,7 @@ import {
   getFineRules,
   createFineRule,
   createFineRuleVersion,
+  deleteFineRule,
   updateFineRuleStatus,
 } from "../services/fineApi";
 
@@ -24,6 +25,8 @@ function FineRulesPage({ user, role: suppliedRole }) {
   const [selectedRule, setSelectedRule] = useState(null);
   const [retiringRule, setRetiringRule] = useState(null);
   const [retiring, setRetiring] = useState(false);
+  const [deletingRule, setDeletingRule] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadRules = useCallback(async () => {
     try {
@@ -100,6 +103,24 @@ function FineRulesPage({ user, role: suppliedRole }) {
       setError(err.message || "Unable to retire fine rule.");
     } finally {
       setRetiring(false);
+    }
+  }
+
+  async function confirmDeleteRule() {
+    if (!deletingRule) return;
+    setError("");
+    setSuccess("");
+    setDeleting(true);
+    try {
+      await deleteFineRule(deletingRule.id);
+      setSuccess("Fine rule deleted successfully.");
+      setDeletingRule(null);
+      setLoading(true);
+      await loadRules();
+    } catch (err) {
+      setError(err.message || "Unable to delete fine rule.");
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -184,6 +205,21 @@ function FineRulesPage({ user, role: suppliedRole }) {
           </section>
         </div>
       )}
+      {deletingRule && (
+        <div className="in-app-dialog-backdrop">
+          <section className="in-app-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-rule-title">
+            <h2 id="delete-rule-title">Delete fine rule?</h2>
+            <p>
+              Delete {deletingRule.rule_code}, version {deletingRule.version}? Rules linked to issued fines or later versions cannot be deleted.
+            </p>
+            <FineFeedback message={error} type="error" />
+            <div className="in-app-dialog-actions">
+              <button type="button" className="fine-button fine-button-secondary" onClick={() => setDeletingRule(null)} disabled={deleting}>Cancel</button>
+              <button type="button" className="fine-button fine-button-danger" onClick={confirmDeleteRule} disabled={deleting}>{deleting ? "Deleting…" : "Confirm delete"}</button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {formMode === "create" || formMode === "version" ? (
         <FineRuleForm
@@ -242,6 +278,7 @@ function FineRulesPage({ user, role: suppliedRole }) {
             onActivate={handleActivate}
             onCreateVersion={handleCreateVersion}
             onUpdateStatus={handleRetire}
+            onDelete={setDeletingRule}
           />
         </>
       )}

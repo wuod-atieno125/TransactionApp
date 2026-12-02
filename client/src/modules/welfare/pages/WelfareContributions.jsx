@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FileDown } from 'lucide-react'
 import PageHeader from '../../../shared/components/PageHeader.jsx'
+import { PaymentReconciliationQueue, StkPushPanel } from '../../../shared/components/PaymentPanels.jsx'
+import { notifyPaymentReconciliationUpdated } from '../../../shared/services/paymentApi.js'
 import TransactionTable from '../../transactions/components/TransactionTable.jsx'
 import {
   createTransaction,
@@ -81,6 +83,8 @@ export default function WelfareTransactionsPage({ user }) {
   const [selectedMemberId, setSelectedMemberId] = useState('')
   const [amount, setAmount] = useState('')
   const [mpesaReference, setMpesaReference] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState('')
+  const [executionPaymentMethods, setExecutionPaymentMethods] = useState({})
   const [transactionToReverse, setTransactionToReverse] = useState(null)
   const [reversalReason, setReversalReason] = useState('')
   const [loading, setLoading] = useState(true)
@@ -357,7 +361,7 @@ export default function WelfareTransactionsPage({ user }) {
         if (action === 'reject') {
           await decideWelfareWithdrawal(request.id, false, '')
         } else {
-          await executeWelfareWithdrawal(request.id)
+          await executeWelfareWithdrawal(request.id, executionPaymentMethods[request.id])
         }
       }
       await refreshWelfareData()
@@ -626,16 +630,24 @@ export default function WelfareTransactionsPage({ user }) {
 
     setSaving(true)
     try {
-      await createTransaction({
+      const result = await createTransaction({
         memberUserId: member.id,
         enteredMemberName: member.fullName,
         amount: Number(amount),
         mpesaReference: mpesaReference.trim(),
+        paymentMethod,
       })
+      if (result.reconciliationRequired) {
+        notifyPaymentReconciliationUpdated()
+        setSuccess('Payment was not added to the welfare balance. It has been sent to reconciliation for review.')
+        return
+      }
       await reloadTransactions()
       setSelectedMemberId('')
       setAmount('')
       setMpesaReference('')
+      setPaymentMethod('')
+      setPaymentMethod('')
       setSuccess('Payment recorded. The date and received status were added automatically.')
     } catch (requestError) {
       setError(requestError.message || 'Unable to record welfare contribution.')
@@ -728,7 +740,6 @@ export default function WelfareTransactionsPage({ user }) {
       <PageHeader
         eyebrow="WELFARE CENTRE"
         title="A shared fund for shared care"
-        description="See the health of the welfare fund, your member balance, and the activity keeping our community supported."
       />
       <WelfareSummary {...welfareOverview} balance={welfareOverview.balance || fundSummary} />
       <nav className="welfare-section-tabs" aria-label="Welfare sections">
@@ -751,16 +762,16 @@ export default function WelfareTransactionsPage({ user }) {
       </nav>
       {activeSection === 'overview' && (
         <section className="welfare-detail-grid">
-          <article className="content-card">
-            <div className="card-heading"><div><h2>Your welfare statement</h2><p>Your balance and contribution history are private to your account.</p></div></div>
+          <article className="content-card welfare-amount-summary">
+            <div className="card-heading"><div><h2>Your welfare statement</h2></div></div>
             <strong className="welfare-detail-total">{formatCurrency(welfareOverview.statement?.balance)}</strong>
             <p className="feature-muted">Total contributions: {formatCurrency(welfareOverview.statement?.total_contributions)}</p>
             <p className="feature-muted">Total welfare withdrawn from your account: {formatCurrency(welfareOverview.statement?.total_welfare_withdrawn)}</p>
             <button className="secondary-button" type="button" onClick={() => setActiveSection('contributions')}>View contribution activity</button>
           </article>
           {canViewFund && (
-            <article className="content-card">
-              <div className="card-heading"><div><h2>Fund snapshot</h2><p>Read-only collective fund health.</p></div></div>
+            <article className="content-card welfare-amount-summary">
+              <div className="card-heading"><div><h2>Fund snapshot</h2></div></div>
               <strong className="welfare-detail-total">{formatCurrency(fundSummary?.active_total || welfareOverview.balance?.balance)}</strong>
               <p className="feature-muted">{fundSummary?.active_count || 0} active contribution records</p>
               <button className="secondary-button" type="button" onClick={() => setActiveSection('reports')}>Open fund reports</button>
@@ -793,7 +804,7 @@ export default function WelfareTransactionsPage({ user }) {
             </form>
           )}
           <article className="content-card">
-            <div className="card-heading"><div><h2>Withdrawal register</h2><p>Track pending, approved, rejected, and executed requests.</p></div></div>
+            <div className="card-heading"><div><h2>Withdrawal register</h2></div></div>
             <div className="welfare-request-list">
               {welfareOverview.withdrawals.length === 0 ? <p className="empty-state">No withdrawal requests yet.</p> : welfareOverview.withdrawals.map(request => (
                 <div className="welfare-request" key={request.id}>
@@ -804,7 +815,31 @@ export default function WelfareTransactionsPage({ user }) {
                       <button className="primary-button" type="button" disabled={sectionBusy} onClick={() => handleWithdrawalAction(request, 'approve')}>Approve</button>
                     </div>
                   )}
-                  {canExecuteWithdrawal && request.status === 'approved' && <button className="primary-button" type="button" disabled={sectionBusy} onClick={() => handleWithdrawalAction(request, 'execute')}>Execute</button>}
+                  {canExecuteWithdrawal && request.status === 'approved' && (
+                    <div className="approval-actions">
+                      <select
+                        aria-label={`Payment method for ${request.affected_member_name || 'member'} withdrawal`}
+                        value={executionPaymentMethods[request.id] || ''}
+                        onChange={event => setExecutionPaymentMethods(current => ({
+                          ...current,
+                          [request.id]: event.target.value,
+                        }))}
+                        required
+                      >
+                        <option value="">Payment method</option>
+                        <option value="cash">Cash</option>
+                        <option value="mpesa">M-Pesa</option>
+                      </select>
+                      <button
+                        className="primary-button"
+                        type="button"
+                        disabled={sectionBusy || !executionPaymentMethods[request.id]}
+                        onClick={() => handleWithdrawalAction(request, 'execute')}
+                      >
+                        Execute
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -814,7 +849,7 @@ export default function WelfareTransactionsPage({ user }) {
       {activeSection === 'reports' && canViewReports && (
         <section className="content-card">
           <div className="card-heading">
-            <div><h2>Welfare reporting</h2><p>Review weekly fund performance and individual contributor activity.</p></div>
+            <div><h2>Welfare reporting</h2></div>
             {role === 'treasurer' && (
               <div className="approval-actions">
                 <button className="secondary-button" type="button" onClick={() => exportWelfareReport(false)} disabled={exportingReport || reportLoading || !displayedReport}>
@@ -1047,6 +1082,16 @@ export default function WelfareTransactionsPage({ user }) {
       )}
       {activeSection === 'contributions' && (
         <>
+        <StkPushPanel
+          user={user}
+          fundType="welfare"
+          fundKey="welfare"
+          members={members}
+          memberId={selectedMemberId}
+          purposeLabel="Contribution purpose"
+          minimumAmount={welfareOverview.requirement?.amount || 1}
+        />
+        <PaymentReconciliationQueue user={user} />
         {canRecordPayment && (
         <section className="content-card payment-entry-card">
           <div className="card-heading">
@@ -1100,17 +1145,33 @@ export default function WelfareTransactionsPage({ user }) {
               )}
             </label>
 
-            <label htmlFor="payment-mpesa-reference">
-              M-Pesa code
-              <input
-                id="payment-mpesa-reference"
-                type="text"
-                maxLength={100}
-                value={mpesaReference}
-                onChange={event => setMpesaReference(event.target.value)}
+            <label htmlFor="payment-method">
+              Payment method
+              <select
+                id="payment-method"
+                value={paymentMethod}
+                onChange={event => setPaymentMethod(event.target.value)}
                 required
-              />
+              >
+                <option value="">Select a method</option>
+                <option value="cash">Cash</option>
+                <option value="mpesa">M-Pesa</option>
+              </select>
             </label>
+
+            {paymentMethod === 'mpesa' && (
+              <label htmlFor="payment-mpesa-reference">
+                M-Pesa code
+                <input
+                  id="payment-mpesa-reference"
+                  type="text"
+                  maxLength={100}
+                  value={mpesaReference}
+                  onChange={event => setMpesaReference(event.target.value)}
+                  required
+                />
+              </label>
+            )}
 
             <p className="payment-entry-meta">
               Payment date is recorded automatically. Status is set to Received by the server.

@@ -5,6 +5,7 @@ const authRoutes = require("./authentication/authRoutes");
 const adminRoutes = require("./approvals/adminRoutes");
 const memberRoutes = require("./members/memberRoutes");
 const welfareRoutes = require("./welfare");
+const sharesRoutes = require("./shares/routes/shares.routes");
 const fineRoutes = require("./fines");
 const transactionNotificationRoutes = require("./notifications/transactionNotificationRoutes");
 const healthRoutes = require("./health/healthRoutes");
@@ -19,12 +20,15 @@ const groupMembershipRoutes = require("./group-management/groupMembershipRoutes"
 const settingsRoutes = require("./group-management/settingsRoutes");
 const technicalAdminRoutes = require("./technical-administration/technicalAdminRoutes");
 const paymentDestinationRoutes = require("./group-management/paymentDestinationRoutes");
+const emergencyRoutes = require("./emergency/routes/emergency.routes");
+const paymentRoutes = require("./payments/payment.routes");
 
 router.use("/auth", authRoutes);
 router.use("/admin", adminRoutes);
 router.use("/members", memberRoutes);
 router.use("/welfare-contributions", welfareRoutes);
 router.use("/welfare", welfareRoutes);
+router.use("/shares", sharesRoutes);
 router.use("/transactions", welfareRoutes);
 router.use("/transactions", transactionNotificationRoutes);
 router.use("/fines", fineRoutes);
@@ -40,5 +44,7 @@ router.use("/group-memberships", groupMembershipRoutes);
 router.use("/settings", settingsRoutes);
 router.use("/technical-admin", technicalAdminRoutes);
 router.use("/payment-destination", paymentDestinationRoutes);
+router.use("/emergency-contributions", emergencyRoutes);
+router.use("/payments", paymentRoutes);
 
 module.exports = router;

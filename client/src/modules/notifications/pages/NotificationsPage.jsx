@@ -115,7 +115,6 @@ export default function NotificationsPage() {
     <FeaturePage
       title="Notifications"
       className="notifications-page"
-      description={`${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}.`}
       actions={
         <button
           className="feature-button"

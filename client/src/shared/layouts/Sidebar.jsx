@@ -2,16 +2,20 @@ import {
   BadgeAlert,
   BookOpenText,
   ChartNoAxesCombined,
-  CircleDollarSign,
+  HandHeart,
   LayoutDashboard,
+  Landmark,
   Users,
+  UsersRound,
   UserCheck,
-  FileText,
+  ScrollText,
   CalendarDays,
-  Settings,
+  CalendarRange,
+  SlidersHorizontal,
   ShieldCheck,
-  ClipboardCheck,
+  ClipboardList,
   LogOut,
+  Siren,
 } from 'lucide-react'
 import ProfileAvatar from '../../modules/members/components/ProfileAvatar.jsx'
 
@@ -23,7 +27,9 @@ const navigationGroups = [
   {
     label: 'Finance',
     items: [
-      { key: 'welfareContributions', label: 'Welfare', icon: CircleDollarSign },
+      { key: 'welfareContributions', label: 'Welfare', icon: HandHeart },
+      { key: 'shares', label: 'Shares', icon: Landmark },
+      { key: 'emergencyContributions', label: 'Emergency', icon: Siren },
       { key: 'fines', label: 'Fines and penalties', icon: BadgeAlert },
       { key: 'reports', label: 'Reports', icon: ChartNoAxesCombined },
     ],
@@ -31,24 +37,25 @@ const navigationGroups = [
   {
     label: 'People',
     items: [
-      { key: 'members', label: 'Members', icon: Users },
-      { key: 'approvals', label: 'Member Approvals', icon: UserCheck },
+      { key: 'members', label: 'Members', icon: UsersRound },
+      { key: 'approvals', label: 'Approvals', icon: UserCheck },
     ],
   },
   {
     label: 'Group',
     items: [
+      { key: 'calendar', label: 'Calendar', icon: CalendarRange },
       { key: 'meetings', label: 'Meetings', icon: CalendarDays },
       { key: 'minutes', label: 'Meeting Minutes', icon: BookOpenText },
-      { key: 'groupRules', label: 'Group Rules', icon: FileText },
+      { key: 'groupRules', label: 'Group Rules', icon: ScrollText },
     ],
   },
   {
     label: 'Administration',
     items: [
       { key: 'technicalAdmin', label: 'Technical Administration', icon: ShieldCheck },
-      { key: 'auditLog', label: 'Audit Log Report', icon: ClipboardCheck },
-      { key: 'settings', label: 'Settings', icon: Settings },
+      { key: 'auditLog', label: 'Audit Log Report', icon: ClipboardList },
+      { key: 'settings', label: 'Settings', icon: SlidersHorizontal },
     ],
   },
 ]
@@ -57,9 +64,12 @@ const roleNavigation = {
   member: [
     'dashboard',
     'welfareContributions',
+    'shares',
+    'emergencyContributions',
     'fines',
     'members',
     'groupRules',
+    'calendar',
     'meetings',
     'minutes',
     'settings',
@@ -67,10 +77,13 @@ const roleNavigation = {
   treasurer: [
     'dashboard',
     'welfareContributions',
+    'shares',
+    'emergencyContributions',
     'fines',
     'members',
     'reports',
     'groupRules',
+    'calendar',
     'meetings',
     'minutes',
     'settings',
@@ -78,11 +91,14 @@ const roleNavigation = {
   chairperson: [
     'dashboard',
     'welfareContributions',
+    'shares',
+    'emergencyContributions',
     'fines',
     'members',
     'approvals',
     'reports',
     'groupRules',
+    'calendar',
     'meetings',
     'minutes',
     'settings',
@@ -90,9 +106,12 @@ const roleNavigation = {
   secretary: [
     'dashboard',
     'welfareContributions',
+    'shares',
+    'emergencyContributions',
     'fines',
     'members',
     'groupRules',
+    'calendar',
     'meetings',
     'minutes',
     'settings',
@@ -140,9 +159,9 @@ export default function Sidebar({
         </span>
       </a>
 
-      <div className="technical-admin-group-card">
-        <span>YOUR GROUP</span>
-        <strong>Umoja Welfare</strong>
+      <div className="sidebar-group-label">
+        <small>YOUR GROUP</small>
+        <p>Umoja Welfare</p>
       </div>
 
       <nav id="app-navigation" className="sidebar-navigation" aria-label="Main navigation">

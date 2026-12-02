@@ -7,7 +7,7 @@
 .app-shell[data-page='auditLog'] .topbar {
   min-height: 80px;
   border-bottom-color: #e5ebf8;
-  background: #fff;
+  background: var(--app-panel-strong);
 }
 
 .app-shell[data-page='technicalAdmin'] .sidebar-brand-icon,
@@ -15,9 +15,6 @@
 .app-shell[data-page='technicalAdmin'] .sidebar-brand-text strong span,
 .app-shell[data-page='auditLog'] .sidebar-brand-text strong span { color: #2451dc; }
 .app-shell[data-page='technicalAdmin'] .sidebar-brand-text small { display: none; }
-.technical-admin-group-card { display: grid; gap: 6px; margin: 0 4px 24px; padding: 16px; border-radius: 16px; background: #f0f4ff; }
-.technical-admin-group-card span { color: #687ba7; font-size: 10px; font-weight: 800; letter-spacing: 1px; }
-.technical-admin-group-card strong { color: #17254b; font-size: 16px; }
 .app-shell[data-page='technicalAdmin'] .sidebar-section-title { margin-top: 0; color: #7182a8; }
 .app-shell[data-page='technicalAdmin'] .sidebar-nav-item.active { border-color: transparent; color: #2451dc; background: #eaf0ff; }
 .app-shell[data-page='technicalAdmin'] .sidebar-nav-item.active svg { color: #2451dc; }
@@ -107,7 +104,7 @@
   padding: 24px;
   border: 1px solid var(--admin-border);
   border-radius: 23px;
-  background: #fff;
+  background: var(--app-panel);
   box-shadow: 0 5px 20px rgb(43 69 132 / 3%);
 }
 
@@ -144,7 +141,7 @@
 
 .technical-admin-guidance svg { flex: 0 0 auto; }
 .technical-admin-error, .technical-admin-notice { margin: 0 0 18px; }
-.technical-admin-empty { border-color: var(--admin-border); border-radius: 22px; color: var(--admin-text); background: #fff; }
+.technical-admin-empty { border-color: var(--admin-border); border-radius: 22px; color: var(--admin-text); background: var(--app-panel); }
 .technical-admin-empty h2 { margin-top: 0; }
 .technical-admin-empty p { margin-bottom: 0; color: var(--admin-muted); }
 
@@ -153,7 +150,7 @@
   overflow: hidden;
   border: 1px solid var(--admin-border);
   border-radius: 23px;
-  background: #fff;
+  background: var(--app-panel);
   box-shadow: 0 6px 22px rgb(43 69 132 / 3%);
 }
 
@@ -162,7 +159,7 @@
   overflow: hidden;
   border: 1px solid var(--admin-border);
   border-radius: 23px;
-  background: #fff;
+  background: var(--app-panel);
   box-shadow: 0 6px 22px rgb(43 69 132 / 3%);
 }
 
@@ -249,17 +246,6 @@
   border-radius: 10px;
   font-size: 12px;
 }
-
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-role-removal-item {
-  border-color: #2a3850;
-  background: #1b2a40;
-}
-
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-role-removal-item > div:first-child > span {
-  color: #c7d6ff;
-  background: #263958;
-}
-
 .technical-admin-announcement-form {
   display: grid;
   gap: 18px;
@@ -282,7 +268,7 @@
   border-radius: 11px;
   outline: none;
   color: var(--admin-text);
-  background: #fff;
+  background: var(--app-panel-strong);
   font: inherit;
   font-size: 13px;
 }
@@ -321,7 +307,7 @@
   padding: 23px;
   border: 1px solid var(--admin-border);
   border-radius: 23px;
-  background: #fff;
+  background: var(--app-panel);
   box-shadow: 0 6px 22px rgb(43 69 132 / 3%);
 }
 
@@ -448,7 +434,7 @@
   border: 1px solid var(--admin-border);
   border-radius: 18px;
   color: var(--admin-muted);
-  background: #fff;
+  background: var(--app-panel);
   text-align: center;
   font-size: 13px;
 }
@@ -488,53 +474,6 @@
   border-color: #193fc0;
   background: #193fc0;
 }
-
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-announcement-card {
-  border-color: #2a3850;
-  background: #182438;
-}
-
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-audit-section,
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-audit-record,
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-audit-state {
-  border-color: #2a3850;
-  background: #182438;
-}
-
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-audit-heading .eyebrow {
-  color: #a8b6d2;
-}
-
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-audit-error {
-  border-color: #70434b;
-  color: #ffc1c9;
-  background: #2a202b;
-}
-
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-audit-delete {
-  border-color: #70434b;
-  color: #ffc1c9;
-  background: #2a202b;
-}
-
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-audit-delete-confirm {
-  border-color: #a33c3c;
-  color: #fff;
-  background: #a33c3c;
-}
-
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-announcement-form input,
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-announcement-form textarea {
-  border-color: #374a68;
-  color: #e5ebf8;
-  background: #1b2a40;
-}
-
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-announcement-form input:focus,
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-announcement-form textarea:focus {
-  border-color: #7895ff;
-}
-
 .technical-admin-table-heading {
   display: flex;
   min-height: 75px;
@@ -546,9 +485,9 @@
 
 .technical-admin-table-heading h2 { margin: 0; color: var(--admin-text); font-family: 'Manrope', sans-serif; font-size: 19px; font-weight: 800; letter-spacing: -.4px; }
 .technical-admin-table-heading > span { color: var(--admin-muted); font-size: 14px; }
-.technical-admin-table-wrap { width: 100%; overflow-x: auto; border: 0; border-radius: 0; background: #fff; }
+.technical-admin-table-wrap { width: 100%; overflow-x: auto; border: 0; border-radius: 0; background: var(--app-panel); }
 .technical-admin-table { width: 100%; min-width: 900px; table-layout: fixed; }
-.technical-admin-table th { height: 47px; padding: 0 17px; color: #7182a8; background: #f5f7fd; font-size: 10px; letter-spacing: .8px; }
+.technical-admin-table th { height: 47px; padding: 0 17px; color: #7182a8; background: #d9ecf6; font-size: 10px; letter-spacing: .8px; }
 .technical-admin-table td { height: 70px; padding: 10px 17px; border-color: #eaf0fb; color: #7080a3; font-size: 13px; vertical-align: middle; }
 .technical-admin-table th:nth-child(1) { width: 29%; }
 .technical-admin-table th:nth-child(2) { width: 16%; }
@@ -562,7 +501,7 @@
 .technical-admin-user-details { display: block; min-width: 0; overflow: hidden; }
 .technical-admin-table td strong { overflow: hidden; color: #263655; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .technical-admin-email { overflow: hidden; color: #8b99b7; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.technical-admin-table select { width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid #dce5f8; border-radius: 11px; color: #344362; background: #fff; font-size: 13px; }
+.technical-admin-table select { width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid #dce5f8; border-radius: 11px; color: #344362; background: var(--app-panel-strong); font-size: 13px; }
 .technical-admin-table select:focus { border-color: #6b8df1; outline: 3px solid rgb(36 81 220 / 12%); }
 .technical-admin-page .technical-admin-role { padding: 6px 11px; color: #334c91; background: #edf2ff; font-size: 11px; text-transform: none; }
 .technical-admin-page .technical-admin-role--chairperson { color: #fff; background: #315be0; }
@@ -570,36 +509,11 @@
 .technical-admin-page .technical-admin-role--secretary { color: #3d5eaa; background: #dfe8ff; }
 .technical-admin-page .technical-admin-role--technical_admin { color: #fff; background: #17244c; }
 .technical-admin-role-lock { color: #8291af; font-size: 12px; }
-.app-shell[data-page='technicalAdmin'] .technical-admin-page .button-primary { min-height: 39px; padding: 0 13px; border: 1px solid #7292f2; border-radius: 11px; color: #2954db; background: #fff; font-size: 12px; font-weight: 700; }
+.app-shell[data-page='technicalAdmin'] .technical-admin-page .button-primary { min-height: 39px; padding: 0 13px; border: 1px solid #7292f2; border-radius: 11px; color: #2954db; background: var(--app-panel-strong); font-size: 12px; font-weight: 700; }
 .app-shell[data-page='technicalAdmin'] .technical-admin-page .button-primary:hover:not(:disabled) { border-color: #2954db; color: #fff; background: #2954db; }
 .app-shell[data-page='technicalAdmin'] .technical-admin-page .button-primary:disabled { color: #94a1bf; background: #f8faff; }
 .technical-admin-footnote { display: flex; align-items: center; gap: 10px; margin: 22px 0 4px; color: #7082aa; font-size: 12px; }
 .technical-admin-footnote::before { color: #315be0; content: '◉'; font-size: 16px; }
-
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .main-area { background: #111a27; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .topbar { border-color: #293449; background: #172235; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-group-card { background: #1b2c4b; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-group-card span { color: #a8b6d2; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-group-card strong { color: #e5ebf8; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .sidebar-nav-item.active { border-color: #314d80; color: #bcd0ff; background: #1d3157; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .sidebar-nav-item.active svg { color: #bcd0ff; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-page { --admin-text: #e5ebf8; --admin-muted: #9aaaca; --admin-border: #2a3850; --admin-soft: #1b2c4b; --admin-blue-dark: #e5ebf8; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-header h1 { color: #e5ebf8; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-stat-card,
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-assignment-card,
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-empty { border-color: #2a3850; background: #182438; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-table-wrap { background: #182438; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-table th { color: #a8b6d2; background: #202f48; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-table td { border-color: #2a3850; color: #b5c1d7; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-table td strong,
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-table-heading h2 { color: #e5ebf8; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-email { color: #9aaaca; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-table tbody tr:hover { background: #202f48; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-table select { border-color: #374a68; color: #e5ebf8; background: #1b2a40; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-page .button-primary { border-color: #5d80eb; color: #c7d6ff; background: #1b2a40; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-page .button-primary:hover:not(:disabled) { color: #fff; background: #315be0; }
-.app-shell[data-theme='dark'][data-page='technicalAdmin'] .technical-admin-guidance { color: #bed0ff; background: #1d3157; }
-
 @media (max-width: 900px) {
   .app-shell[data-page='technicalAdmin'] .page-content { padding: 30px 24px 20px; }
   .technical-admin-overview { gap: 13px; }

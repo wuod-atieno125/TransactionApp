@@ -242,21 +242,27 @@ export default function DashboardPage({ user, onNavigate }) {
 
   return (
     <>
+      {showAccountMeetingSummary && (
+        <div className="member-dashboard-summary">
+          <div className="member-summary-item member-summary-account">
+            <span>TRANSACTION ACCOUNT</span>
+            <strong>{paymentDestination?.paymentNumber || 'Not added yet'}</strong>
+          </div>
+          <div className="member-summary-item member-summary-payment-channels">
+            <span>TILL &amp; PAYBILL</span>
+            <strong>Till: {paymentDestination?.tillNumber || 'Not added yet'}</strong>
+            <strong>Paybill: {paymentDestination?.paybillNumber || 'Not added yet'}</strong>
+          </div>
+        </div>
+      )}
       <PageHeader
         eyebrow={displayDate().toUpperCase()}
         title={`Good day, ${getUserName(user)}`}
-        description="Here's what's happening with your group today."
         action={
           showAccountMeetingSummary ? (
-            <div className="member-dashboard-summary">
-              <div className="member-summary-item member-summary-account">
-                <span>TRANSACTION ACCOUNT</span>
-                <strong>{paymentDestination?.paymentNumber || 'Not added yet'}</strong>
-              </div>
-              <div className="member-summary-item member-summary-countdown" aria-live="off">
-                <span>NEXT MEETING</span>
-                <strong>{formatCountdown(meetingStart(nextMeeting), now)}</strong>
-              </div>
+            <div className="member-summary-item member-summary-countdown" aria-live="off">
+              <span>NEXT MEETING</span>
+              <strong>{formatCountdown(meetingStart(nextMeeting), now)}</strong>
             </div>
           ) : canRecordPayment ? (
             <button
@@ -313,11 +319,6 @@ export default function DashboardPage({ user, onNavigate }) {
             <div className="card-heading">
               <div>
                 <h2>{canViewGroupFinancialActivity ? 'Group financial activity' : 'Your financial activity'}</h2>
-                <p>
-                  {canViewGroupFinancialActivity
-                    ? 'Summary of all welfare and fine activity for your group.'
-                    : 'Summary of your own welfare and fine activity.'}
-                </p>
               </div>
               <div className="dashboard-activity-links">
                 <button

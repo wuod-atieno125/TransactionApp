@@ -218,7 +218,6 @@ export default function ReportsPage({ user }) {
       <PageHeader
         eyebrow="INSIGHTS & EXPORTS"
         title="Weekly contributions"
-        description="Review weekly group contributions. Generate the individual member breakdown when needed."
         action={canExport ? (
           <button
             className="primary-button"
@@ -238,7 +237,6 @@ export default function ReportsPage({ user }) {
           </span>
           <div>
             <h2>Choose a week</h2>
-            <p>Browse group contributions by week.</p>
           </div>
         </div>
         <div className="weekly-week-selector">
@@ -314,7 +312,6 @@ export default function ReportsPage({ user }) {
             <div className="card-heading">
               <div>
                 <h2>Contribution by member</h2>
-                <p>Generate this individual breakdown when you need it.</p>
               </div>
               <button
                 className="primary-button"
@@ -337,7 +334,6 @@ export default function ReportsPage({ user }) {
                 <div className="weekly-member-chart-heading">
                   <div>
                     <h3>Top contributions</h3>
-                    <p>Highest contributing members for the selected week.</p>
                   </div>
                   <span>TOP {chartMembers.length}</span>
                 </div>

@@ -87,10 +87,28 @@ async function updateRuleStatus(req, res, next) {
   }
 }
 
+async function deleteRule(req, res, next) {
+  try {
+    const rule = await fineRulesService.deleteRule({
+      ruleId: req.params.id,
+      actorId: req.session.user.id,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Fine rule deleted successfully.",
+      data: rule,
+    });
+  } catch (error) {
+    return handleError(error, next);
+  }
+}
+
 module.exports = {
   listRules,
   getRule,
   createRule,
   createRuleVersion,
   updateRuleStatus,
+  deleteRule,
 };

@@ -4,11 +4,16 @@
   "description": "Role-based API for the Group Contributions Management System",
   "main": "src/server.js",
   "scripts": {
-    "dev": "node --watch src/server.js",
+    "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "db:migrate": "node src/scripts/migrate.js",
+    "daraja:check": "node src/scripts/checkDarajaReadiness.js",
     "seed:admin": "node src/scripts/seedAdmin.js",
     "seed:technical-admin": "node src/scripts/seedTechnicalAdmin.js"
+  },
+  "nodemonConfig": {
+    "watch": ["src"],
+    "ext": "js,json"
   },
   "license": "ISC",
   "dependencies": {
@@ -26,5 +31,8 @@
     "nodemailer": "^10.2.1",
     "pg": "^8.23.1",
     "sharp": "^0.35.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
   }
 }

@@ -127,7 +127,6 @@ export default function AuditLogPage() {
       <PageHeader
         eyebrow="ADMINISTRATION"
         title="Audit log report"
-        description="Review, export, and manage administrator actions recorded by the system."
       />
       {error && <p className="technical-admin-error" role="alert">{error}</p>}
       {notice && <p className="technical-admin-notice" role="status">{notice}</p>}

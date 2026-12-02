@@ -39,6 +39,7 @@ export default function GroupRulesPage({ user }) {
     String(user?.role ?? '').toLowerCase() === 'chairperson'
 
   const [rules, setRules] = useState('')
+  const [savedRules, setSavedRules] = useState('')
   const [ruleId, setRuleId] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -56,7 +57,9 @@ export default function GroupRulesPage({ user }) {
     getGroupRules()
       .then((data) => {
         if (active) {
-          setRules(extractRules(data))
+          const currentRules = extractRules(data)
+          setRules(currentRules)
+          setSavedRules(currentRules)
           setRuleId(data?.rule?.id || '')
         }
       })
@@ -82,7 +85,9 @@ export default function GroupRulesPage({ user }) {
 
     try {
       const result = await saveGroupRules(rules)
-      setRules(extractRules(result) || rules)
+      const currentRules = extractRules(result) || rules
+      setRules(currentRules)
+      setSavedRules(currentRules)
       setRuleId(result?.rule?.id || ruleId)
       setSuccess('Group rules saved.')
     } catch (err) {
@@ -104,6 +109,7 @@ export default function GroupRulesPage({ user }) {
       await deleteGroupRule()
       setRuleId('')
       setRules('')
+      setSavedRules('')
       setConfirmingDelete(false)
       setSuccess('All group rules were deleted.')
     } catch (err) {
@@ -116,7 +122,6 @@ export default function GroupRulesPage({ user }) {
   return (
     <FeaturePage
       title="Group rules"
-      description="The current rules and agreements for the group."
     >
       {error && (
         <div className="feature-error" role="alert">
@@ -150,7 +155,7 @@ export default function GroupRulesPage({ user }) {
           <div>
             <button
               className="feature-button feature-button--primary"
-              disabled={saving}
+              disabled={saving || !rules.trim() || rules === savedRules}
             >
               {saving ? 'Saving…' : 'Save rules'}
             </button>

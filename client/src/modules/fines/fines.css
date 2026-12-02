@@ -62,7 +62,7 @@
   overflow-x: auto;
   border: 1px solid #f0e7e2;
   border-radius: 8px;
-  background: #fff;
+  background: var(--app-panel);
 }
 
 .fine-table {
@@ -90,10 +90,6 @@
 .fine-table td {
   color: #695347;
   font-size: 14px;
-}
-
-.fine-table tbody tr:hover {
-  background: #fcf9f8;
 }
 
 .fine-empty,
@@ -140,7 +136,7 @@
 
 .fine-button-secondary {
   border-color: #e1d3cb;
-  background: #fff;
+  background: var(--app-panel-strong);
   color: #553f33;
 }
 
@@ -200,7 +196,7 @@
   padding: 22px;
   border: 1px solid #f0e7e2;
   border-radius: 8px;
-  background: #fff;
+  background: var(--app-panel);
 }
 
 .fine-form h3 {
@@ -234,7 +230,7 @@
   padding: 10px 12px;
   border: 1px solid #e1d3cb;
   border-radius: 6px;
-  background: #fff;
+  background: var(--app-panel-strong);
   color: #2a180f;
   font: inherit;
 }
@@ -298,7 +294,7 @@
   padding: 20px;
   border: 1px solid #f0e7e2;
   border-radius: 8px;
-  background: #fff;
+  background: var(--app-panel);
 }
 
 .fine-detail-panel p {
@@ -324,7 +320,7 @@
   max-height: 90vh;
   overflow-y: auto;
   border-radius: 10px;
-  background: #fff;
+  background: var(--app-panel);
   box-shadow: 0 20px 50px rgb(0 0 0 / 20%);
 }
 
@@ -485,7 +481,7 @@
   border: 1px solid #fbe2d5;
   border-radius: 18px;
   color: var(--fine-accent);
-  background: rgb(255 255 255 / 78%);
+  background: linear-gradient(135deg, var(--app-panel-strong), #e3f0c4);
   box-shadow: 0 10px 24px rgb(220 100 36 / 9%);
 }
 
@@ -596,14 +592,6 @@
   font-size: 12px;
 }
 
-.fine-table tbody tr {
-  transition: background 130ms ease;
-}
-
-.fine-table tbody tr:hover {
-  background: #fffaf8;
-}
-
 .fine-table tbody tr:last-child td {
   border-bottom: 0;
 }
@@ -641,7 +629,7 @@
 .fine-button-secondary {
   color: #7d5742;
   border-color: #f7e5dc;
-  background: #fff;
+  background: var(--app-panel-strong);
 }
 
 .fine-button-secondary:hover:not(:disabled) {
@@ -835,128 +823,6 @@
 .fine-detail-description p {
   color: var(--fine-muted);
 }
-
-.app-shell[data-theme='dark'] .fines-module {
-  --fine-accent: #ffa778;
-  --fine-accent-dark: #f2925e;
-  --fine-accent-soft: #5f3a26;
-  --fine-ink: #ffefe7;
-  --fine-muted: #d4b5a5;
-  --fine-border: #583b2b;
-  --fine-surface: #3b2418;
-}
-
-.app-shell[data-theme='dark'] .fines-module-header {
-  border-color: #6a4430;
-  background:
-    radial-gradient(circle at 88% 10%, rgb(205 135 98 / 18%), transparent 28%),
-    linear-gradient(115deg, #4a2d1d 0%, #43281a 58%, #503120 100%);
-}
-
-.app-shell[data-theme='dark'] .fines-module-mark {
-  border-color: #79503a;
-  color: #ffcaae;
-  background: #5f3a26;
-  box-shadow: none;
-}
-
-.app-shell[data-theme='dark'] .fine-tabs,
-.app-shell[data-theme='dark'] .fine-tab-content,
-.app-shell[data-theme='dark'] .fine-table-container,
-.app-shell[data-theme='dark'] .fine-detail-panel {
-  border-color: var(--fine-border);
-  background: var(--fine-surface);
-  box-shadow: none;
-}
-
-.app-shell[data-theme='dark'] .fine-tab {
-  color: #d4b5a5;
-}
-
-.app-shell[data-theme='dark'] .fine-tab:hover {
-  color: #ffcfb5;
-  background: #4c2f20;
-}
-
-.app-shell[data-theme='dark'] .fine-tab-active,
-.app-shell[data-theme='dark'] .fine-tab-active:hover {
-  color: #fff;
-  background: #c96631;
-}
-
-.app-shell[data-theme='dark'] .fine-page-header h2,
-.app-shell[data-theme='dark'] .fines-page-header h2,
-.app-shell[data-theme='dark'] .fine-section-heading h3,
-.app-shell[data-theme='dark'] .fine-form h3,
-.app-shell[data-theme='dark'] .fine-detail-panel h3,
-.app-shell[data-theme='dark'] .fine-modal-header h3 {
-  color: var(--fine-ink);
-}
-
-.app-shell[data-theme='dark'] .fine-page-header p,
-.app-shell[data-theme='dark'] .fines-page-header p,
-.app-shell[data-theme='dark'] .fine-table td,
-.app-shell[data-theme='dark'] .fine-detail-panel p,
-.app-shell[data-theme='dark'] .fine-detail-row strong,
-.app-shell[data-theme='dark'] .fine-form-group label,
-.app-shell[data-theme='dark'] .fine-form label {
-  color: var(--fine-muted);
-}
-
-.app-shell[data-theme='dark'] .fine-table th {
-  color: #d4b5a5;
-  border-color: #583b2b;
-  background: #492e20;
-}
-
-.app-shell[data-theme='dark'] .fine-table td {
-  border-color: #583b2b;
-}
-
-.app-shell[data-theme='dark'] .fine-table tbody tr:hover {
-  background: #492e20;
-}
-
-.app-shell[data-theme='dark'] .fine-form,
-.app-shell[data-theme='dark'] .fine-selected-record {
-  border-color: var(--fine-border);
-  background: #452b1d;
-}
-
-.app-shell[data-theme='dark'] .fine-form-group input,
-.app-shell[data-theme='dark'] .fine-form-group select,
-.app-shell[data-theme='dark'] .fine-form-group textarea,
-.app-shell[data-theme='dark'] .fine-form input,
-.app-shell[data-theme='dark'] .fine-form select,
-.app-shell[data-theme='dark'] .fine-form textarea {
-  border-color: #6e4a37;
-  color: var(--fine-ink);
-  background: #362014;
-}
-
-.app-shell[data-theme='dark'] .fine-button-secondary {
-  border-color: #6c4b39;
-  color: #f8e0d3;
-  background: #492e20;
-}
-
-.app-shell[data-theme='dark'] .fine-button-secondary:hover:not(:disabled) {
-  border-color: #c78460;
-  color: #fff;
-  background: #5e3c29;
-}
-
-.app-shell[data-theme='dark'] .fine-modal {
-  border-color: var(--fine-border);
-  background: #3b2418;
-}
-
-.app-shell[data-theme='dark'] .fine-modal-header,
-.app-shell[data-theme='dark'] .fine-modal-footer,
-.app-shell[data-theme='dark'] .fine-detail-row {
-  border-color: var(--fine-border);
-}
-
 @media (max-width: 700px) {
   .fines-module-header {
     min-height: 0;
@@ -1052,18 +918,20 @@
 }
 .fine-fund-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin: 0 0 22px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 195px));
+  justify-content: start;
+  gap: 9px;
+  margin: 0 0 16px;
 }
 
 .fine-fund-summary article {
   display: grid;
-  gap: 8px;
-  padding: 18px;
+  min-height: 68px;
+  gap: 5px;
+  padding: 10px 12px;
   border: 1px solid var(--border, #e5eae6);
   border-radius: 12px;
-  background: var(--surface, #fff);
+  background: var(--surface, var(--app-panel));
 }
 
 .fine-fund-summary span,
@@ -1073,7 +941,7 @@
 }
 
 .fine-fund-summary strong {
-  font-size: 20px;
+  font-size: 16px;
 }
 
 .fine-late-penalty {
@@ -1088,6 +956,7 @@
 
 @media (max-width: 720px) {
   .fine-fund-summary {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 195px));
+    justify-content: start;
   }
 }

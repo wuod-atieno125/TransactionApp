@@ -3,7 +3,7 @@
 :root {
   font-family: 'DM Sans', sans-serif;
   color: #17231f;
-  background: #f6f8f6;
+  background: #e5f2fa;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -16,8 +16,8 @@
   --ink: #17231f;
   --muted: #77817b;
   --border: #e5eae6;
-  --surface: #ffffff;
-  --page: #f6f8f6;
+  --surface: #d9ecf6;
+  --page: #e5f2fa;
   --radius: 16px;
 }
 

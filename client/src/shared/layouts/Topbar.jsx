@@ -1,4 +1,4 @@
-import { Bell, Menu, Moon, Sun } from 'lucide-react'
+import { Bell, Menu } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import ProfileAvatar from '../../modules/members/components/ProfileAvatar.jsx'
 import { getUnreadNotificationCount } from '../../modules/notifications/services/notificationService.js'
@@ -10,8 +10,6 @@ function displayName(user) {
 export default function Topbar({
   title,
   user,
-  theme,
-  onThemeChange,
   onMenuClick,
   onNavigate,
   page,
@@ -64,28 +62,6 @@ export default function Topbar({
         </nav>
       </div>
       <div className="topbar-actions">
-        <div className="theme-switch" role="group" aria-label="Color theme">
-          <button
-            className={`theme-toggle${theme === 'light' ? ' active' : ''}`}
-            type="button"
-            aria-label="Use light mode"
-            aria-pressed={theme === 'light'}
-            title="Light mode"
-            onClick={() => onThemeChange?.('light')}
-          >
-            <Sun size={18} aria-hidden="true" />
-          </button>
-          <button
-            className={`theme-toggle${theme === 'dark' ? ' active' : ''}`}
-            type="button"
-            aria-label="Use dark mode"
-            aria-pressed={theme === 'dark'}
-            title="Dark mode"
-            onClick={() => onThemeChange?.('dark')}
-          >
-            <Moon size={18} aria-hidden="true" />
-          </button>
-        </div>
         <button
           className="notification-shortcut"
           type="button"

@@ -2,7 +2,11 @@
 
 const bcrypt = require("bcryptjs");
 const { getClient, query } = require("../../config/database");
-const { isKenyanMobilePhone } = require("../../shared/utilities/phoneNumber");
+const {
+  isKenyanMobilePhone,
+  normalizeKenyanMobilePhone,
+  getKenyanMobilePhoneVariants,
+} = require("../../shared/utilities/phoneNumber");
 
 function authError(message, statusCode) {
   const error = new Error(message);
@@ -10,14 +14,10 @@ function authError(message, statusCode) {
   return error;
 }
 
-function normalizePhone(value) {
-  return String(value || "").trim().replace(/[^\d+]/g, "");
-}
-
 async function register({ fullName, username, phone, recoveryEmail, password }) {
   const name = String(fullName || "").trim();
   const normalizedUsername = String(username || "").trim().toLowerCase();
-  const normalizedPhone = normalizePhone(phone);
+  const normalizedPhone = normalizeKenyanMobilePhone(phone);
   const email = String(recoveryEmail || "").trim().toLowerCase();
   const passwordHash = await bcrypt.hash(password, 12);
 
@@ -108,10 +108,10 @@ async function login({ identifier, username, phone, password }) {
       ? await query(
         `SELECT id, full_name, role, account_status, password_hash
            FROM users
-          WHERE normalized_phone = $1
+          WHERE normalized_phone = ANY($1::text[])
             AND deleted_at IS NULL
           LIMIT 1`,
-        [normalizePhone(identifier)]
+        [getKenyanMobilePhoneVariants(identifier)]
       )
       : await query(
       `SELECT id, full_name, role, account_status, password_hash
@@ -124,11 +124,14 @@ async function login({ identifier, username, phone, password }) {
     : await query(
       `SELECT id, full_name, role, account_status, password_hash
          FROM users
-        WHERE normalized_phone = $1
+        WHERE normalized_phone = ANY($1::text[])
           AND LOWER(username) = $2
           AND deleted_at IS NULL
         LIMIT 1`,
-      [normalizePhone(phone), String(username || "").trim().toLowerCase()]
+      [
+        getKenyanMobilePhoneVariants(phone),
+        String(username || "").trim().toLowerCase(),
+      ]
     );
 
   const user = result.rows[0];

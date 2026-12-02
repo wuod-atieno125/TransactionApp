@@ -7,6 +7,7 @@ const TRANSACTION_COLUMNS = `
   amount,
   paid_at,
   mpesa_reference,
+  payment_method,
   notes,
   status,
   created_by,

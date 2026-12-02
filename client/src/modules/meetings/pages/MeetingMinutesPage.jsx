@@ -144,15 +144,13 @@ export default function MeetingMinutesPage({ user }) {
     (item) => String(itemId(item)) === String(selectedId),
   )
   const availableMeetings = meetings.filter(meeting => !meeting.has_minutes)
+  const canSaveMinutes = selectedId
+    ? Boolean(content.trim() && content !== itemContent(selected))
+    : Boolean(meetingId && content.trim())
 
   return (
     <FeaturePage
       title="Meeting minutes"
-      description={
-        canEdit
-          ? 'Read, create and edit meeting records.'
-          : 'Read the official records of group meetings.'
-      }
       actions={
         canEdit ? (
           <button
@@ -272,7 +270,7 @@ export default function MeetingMinutesPage({ user }) {
                 <div className="meeting-minutes-form-actions">
                   <button
                     className="feature-button feature-button--primary"
-                    disabled={saving}
+                    disabled={saving || !canSaveMinutes}
                   >
                     {saving ? 'Saving…' : 'Save minutes'}
                   </button>

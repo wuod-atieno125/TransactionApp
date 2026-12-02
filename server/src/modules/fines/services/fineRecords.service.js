@@ -221,8 +221,9 @@ async function issueFine(data, actorId) {
       actorId,
     });
 
+    let paymentReconciliation = null;
     if (moneyToCents(initialPayment.amount) > 0) {
-      await finePaymentsService.recordPaymentInTransaction(
+      paymentReconciliation = await finePaymentsService.recordPaymentInTransaction(
         client,
         fine,
         initialPayment,
@@ -273,7 +274,13 @@ async function issueFine(data, actorId) {
     );
 
     await client.query("COMMIT");
-    return fine;
+    return paymentReconciliation?.reconciliationRequired
+      ? {
+        ...fine,
+        reconciliationRequired: true,
+        reconciliationExceptionId: paymentReconciliation.exceptionId,
+      }
+      : fine;
   } catch (error) {
     await client.query("ROLLBACK");
 

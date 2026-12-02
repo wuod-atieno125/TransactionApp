@@ -39,6 +39,14 @@ async function issueFine(req, res, next) {
     const actor = actorFromRequest(req);
     const data = await service.issueFine(req.body, actor.id);
 
+    if (data.reconciliationRequired) {
+      return res.status(202).json({
+        success: true,
+        message: "The fine was recorded, but the initial Till payment was not posted and is waiting in reconciliation.",
+        data,
+      });
+    }
+
     return res.status(201).json({
       success: true,
       message: "Fine recorded successfully.",

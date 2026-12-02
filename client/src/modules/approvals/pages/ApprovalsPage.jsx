@@ -16,6 +16,10 @@ import {
   decideWelfareWithdrawal,
   getWelfareWithdrawals,
 } from '../../welfare/services/welfareApi.jsx'
+import {
+  decideSharesWithdrawal,
+  getSharesWithdrawalRequests,
+} from '../../shares/services/sharesApi.js'
 import { formatCurrency } from '../../../shared/utils/formatCurrency.js'
 import useAutoDismiss from '../../../shared/hooks/useAutoDismiss.js'
 
@@ -41,6 +45,9 @@ export default function ApprovalsPage() {
   const [welfareWithdrawals, setWelfareWithdrawals] = useState([])
   const [welfareWithdrawalLoading, setWelfareWithdrawalLoading] = useState(true)
   const [welfareWithdrawalBusyId, setWelfareWithdrawalBusyId] = useState('')
+  const [sharesWithdrawals, setSharesWithdrawals] = useState([])
+  const [sharesWithdrawalLoading, setSharesWithdrawalLoading] = useState(true)
+  const [sharesWithdrawalBusyId, setSharesWithdrawalBusyId] = useState('')
 
   useAutoDismiss(error, setError)
   useAutoDismiss(success, setSuccess)
@@ -59,6 +66,23 @@ export default function ApprovalsPage() {
         if (active) setLoading(false)
       })
 
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    getSharesWithdrawalRequests()
+      .then(result => {
+        if (active) setSharesWithdrawals(result.filter(request => request.status === 'pending'))
+      })
+      .catch(requestError => {
+        if (active) setError(requestError.message || 'Unable to load shares withdrawal requests.')
+      })
+      .finally(() => {
+        if (active) setSharesWithdrawalLoading(false)
+      })
     return () => {
       active = false
     }
@@ -223,12 +247,26 @@ export default function ApprovalsPage() {
     }
   }
 
+  async function decideSharesRequest(request, approved) {
+    setSharesWithdrawalBusyId(request.id)
+    setError('')
+    setSuccess('')
+    try {
+      await decideSharesWithdrawal(request.id, approved)
+      setSharesWithdrawals(current => current.filter(item => item.id !== request.id))
+      setSuccess(`Shares withdrawal ${approved ? 'approved' : 'rejected'}.`)
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to review this shares withdrawal.')
+    } finally {
+      setSharesWithdrawalBusyId('')
+    }
+  }
+
   return (
     <>
       <PageHeader
         eyebrow="MEMBER MANAGEMENT"
-        title="Member approvals"
-        description="Review member registrations, account deletion, and transaction reversal requests."
+        title="Approvals"
       />
       {error && <p className="app-error" role="alert">{error}</p>}
       {success && <p className="account-success" role="status">{success}</p>}
@@ -238,6 +276,7 @@ export default function ApprovalsPage() {
           ['registrations', `Member registrations (${members.length})`],
           ['reversals', `Transaction reversals (${reversalRequests.length})`],
           ['welfare', `Welfare withdrawals (${welfareWithdrawals.length})`],
+          ['shares', `Shares withdrawals (${sharesWithdrawals.length})`],
           ['deletions', `Account deletions (${deletionRequests.length})`],
         ].map(([key, label]) => (
           <button
@@ -256,7 +295,6 @@ export default function ApprovalsPage() {
         <div className="account-card-heading">
           <div>
             <h2>Transaction reversal requests</h2>
-            <p>Review reversal requests forwarded for chairperson approval.</p>
           </div>
         </div>
         {reversalLoading ? (
@@ -346,7 +384,6 @@ export default function ApprovalsPage() {
         <div className="account-card-heading">
           <div>
             <h2>Welfare withdrawal requests</h2>
-            <p>Review the affected member, requested amount, and purpose before deciding.</p>
           </div>
         </div>
         {welfareWithdrawalLoading ? (
@@ -375,11 +412,63 @@ export default function ApprovalsPage() {
         )}
       </section>}
 
+      {activeTab === 'shares' && <section className="content-card">
+        <div className="account-card-heading">
+          <div>
+            <h2>Shares withdrawal requests</h2>
+          </div>
+        </div>
+        {sharesWithdrawalLoading ? (
+          <p>Loading shares withdrawal requests…</p>
+        ) : sharesWithdrawals.length === 0 ? (
+          <p className="empty-state">There are no pending shares withdrawal requests.</p>
+        ) : (
+          <section className="approval-grid">
+            {sharesWithdrawals.map(request => (
+              <article className="content-card approval-card" key={request.id}>
+                <h3>{request.member_name}</h3>
+                <p><strong>Amount:</strong> {formatCurrency(request.requested_amount)}</p>
+                <p>
+                  <strong>Reason:</strong>{' '}
+                  {request.reason_type === 'other' ? `Other: ${request.reason}` : request.reason}
+                </p>
+                {request.requested_at && (
+                  <small>
+                    Requested {new Intl.DateTimeFormat('en-KE', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                      timeZone: 'Africa/Nairobi',
+                    }).format(new Date(request.requested_at))}
+                  </small>
+                )}
+                <div className="approval-actions">
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={sharesWithdrawalBusyId === request.id}
+                    onClick={() => decideSharesRequest(request, false)}
+                  >
+                    {sharesWithdrawalBusyId === request.id ? 'Reviewing…' : 'Reject'}
+                  </button>
+                  <button
+                    className="primary-button"
+                    type="button"
+                    disabled={sharesWithdrawalBusyId === request.id}
+                    onClick={() => decideSharesRequest(request, true)}
+                  >
+                    {sharesWithdrawalBusyId === request.id ? 'Reviewing…' : 'Approve'}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
+      </section>}
+
       {activeTab === 'deletions' && <section className="content-card">
         <div className="account-card-heading">
           <div>
             <h2>Member account deletion requests</h2>
-            <p>Review the member’s reason and record your decision reason.</p>
           </div>
         </div>
         {deletionLoading ? (

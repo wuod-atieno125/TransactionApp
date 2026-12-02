@@ -77,6 +77,9 @@ function validatePaymentData(data, { allowZero = false } = {}) {
   if (paymentReference && paymentReference.length > 150) {
     throw createError("Payment reference cannot exceed 150 characters.");
   }
+  if (paymentMethod === "mpesa" && !paymentReference) {
+    throw createError("M-Pesa reference is required for an M-Pesa payment.");
+  }
 
   if (notes && notes.length > 1000) {
     throw createError("Payment notes cannot exceed 1,000 characters.");
@@ -99,6 +102,27 @@ async function recordPaymentInTransaction(client, fine, data, actorId) {
     ...data,
     actorId,
   });
+  if (!payment) {
+    const exception = data.paymentReference
+      ? await client.query(
+        `SELECT id, exception_type
+         FROM payment_reconciliation_exceptions
+         WHERE fund_type = 'other'
+           AND normalized_mpesa_reference =
+               UPPER(REGEXP_REPLACE($1, '[^[:alnum:]]', '', 'g'))
+           AND status = 'open'
+           AND details -> 'attempted' ->> 'recorded_by' = $2
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [data.paymentReference, actorId]
+      )
+      : { rows: [] };
+    return {
+      reconciliationRequired: true,
+      exceptionId: exception.rows[0]?.id || null,
+      exceptionType: exception.rows[0]?.exception_type || "duplicate_mpesa_reference",
+    };
+  }
 
   await repository.createFundCredit(client, payment, actorId);
 

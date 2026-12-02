@@ -16,7 +16,6 @@ export default function SettingsPage({ user, onAccountUpdated }) {
       <PageHeader
         eyebrow="PREFERENCES"
         title="Settings"
-        description="Manage your account details and review your profile."
       />
 
       <div className="settings-sections">

@@ -41,6 +41,13 @@ module.exports = {
   recordContribution: async (req, res, next) => {
     try {
       const entry = await service.recordContribution({ ...req.body, ...actor(req) });
+      if (entry.reconciliationRequired) {
+        return res.status(202).json({
+          success: true,
+          ...entry,
+          message: "The Till entry was not posted and is waiting in the reconciliation queue.",
+        });
+      }
       return res.status(201).json({ success: true, entry });
     } catch (error) {
       return next(error);
@@ -86,7 +93,11 @@ module.exports = {
   },
   executeWithdrawal: async (req, res, next) => {
     try {
-      const request = await service.executeWithdrawal({ requestId: req.params.id, ...actor(req) });
+      const request = await service.executeWithdrawal({
+        requestId: req.params.id,
+        paymentMethod: req.body?.paymentMethod,
+        ...actor(req),
+      });
       return res.status(200).json({ success: true, request });
     } catch (error) { return next(error); }
   },

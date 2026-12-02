@@ -48,6 +48,7 @@ async function listPayments({ memberId, fineId, limit = 100, offset = 0 }) {
        p.currency,
        p.payment_method,
        p.payment_reference,
+       p.payment_origin,
        p.payment_date,
        p.recorded_by,
        p.notes,

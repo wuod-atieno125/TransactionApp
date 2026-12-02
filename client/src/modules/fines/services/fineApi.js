@@ -34,6 +34,11 @@ export const updateFineRuleStatus = (id, status) =>
     body: JSON.stringify({ status }),
   });
 
+export const deleteFineRule = (id) =>
+  apiRequest(`/fines/rules/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+
 // --------------------------------------------------
 // FINE RECORDS
 // --------------------------------------------------

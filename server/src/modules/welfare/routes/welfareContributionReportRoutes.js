@@ -1,44 +1,9 @@
 const express = require("express");
 const { query } = require("../../../config/database");
 const { requireAuth, requireRole } = require("../../../shared/middleware/auth");
-
+const { getPagination } = require("./pagination");
 
 const router = express.Router();
-function getPagination(queryParams) {
-  const parseIntegerParam = (value) => {
-    if (value === undefined || value === "") {
-      return null;
-    }
-
-    if (
-      typeof value !== "string" ||
-      !/^\d+$/.test(value)
-    ) {
-      return NaN;
-    }
-
-    const parsed = Number(value);
-
-    return Number.isSafeInteger(parsed) ? parsed : NaN;
-  };
-
-  const parsedLimit = parseIntegerParam(queryParams.limit);
-  const parsedOffset = parseIntegerParam(queryParams.offset);
-
-  if (
-    Number.isNaN(parsedLimit) ||
-    Number.isNaN(parsedOffset) ||
-    (parsedLimit !== null && parsedLimit < 1) ||
-    (parsedOffset !== null && parsedOffset < 0)
-  ) {
-    return { error: "Invalid pagination parameters." };
-  }
-
-  return {
-    limit: parsedLimit === null ? 50 : Math.min(parsedLimit, 100),
-    offset: parsedOffset === null ? 0 : parsedOffset,
-  };
-}
 function isValidDateRange(startDate, endDate, maxDays = 366) {
   const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 

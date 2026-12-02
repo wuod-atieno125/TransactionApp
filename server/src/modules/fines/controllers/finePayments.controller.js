@@ -30,6 +30,14 @@ async function recordPayment(req, res, next) {
       actor.id
     );
 
+    if (data.reconciliationRequired) {
+      return res.status(202).json({
+        success: true,
+        ...data,
+        message: "The fine payment was not posted and is waiting in the reconciliation queue.",
+      });
+    }
+
     return res.status(201).json({
       success: true,
       message: "Fine payment recorded successfully.",
